@@ -124,6 +124,28 @@ export const useCinematicScroll = (enabled: boolean) => {
             );
           });
 
+          // IMAGE CLIP-PATH & SCALE REVEALS (Projects & Skills)
+          gsap.utils.toArray<HTMLElement>('[data-scroll-image]').forEach((imgWrap) => {
+            gsap.fromTo(
+              imgWrap,
+              {
+                clipPath: isMobile ? 'inset(0% 0% 0% 0%)' : 'inset(8% 0% 8% 0%)',
+                scale: isMobile ? 1.02 : 1.08,
+              },
+              {
+                clipPath: 'inset(0% 0% 0% 0%)',
+                scale: 1,
+                duration: isMobile ? 0.65 : 1.0,
+                ease: GRAND_EASE,
+                scrollTrigger: {
+                  trigger: imgWrap,
+                  start: 'top 88%',
+                  toggleActions: 'play none none reverse',
+                },
+              }
+            );
+          });
+
           // GENERIC STAGGERED GROUPS (About blocks, Projects, Certs, Arsenal, Contact)
           gsap.utils.toArray<HTMLElement>('[data-scroll-group]').forEach((group) => {
             const items = group.querySelectorAll<HTMLElement>('[data-scroll-item]');

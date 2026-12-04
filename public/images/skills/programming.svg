@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" width="600" height="800">
+  <defs>
+    <radialGradient id="studioGlow" cx="50%" cy="32%" r="65%">
+      <stop offset="0%" stop-color="#C6A66B" stop-opacity="0.34" />
+      <stop offset="55%" stop-color="#D8C3A5" stop-opacity="0.10" />
+      <stop offset="100%" stop-color="#241F21" stop-opacity="1" />
+    </radialGradient>
+    <linearGradient id="goldBar" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F5EBDD" />
+      <stop offset="45%" stop-color="#C6A66B" />
+      <stop offset="100%" stop-color="#8C7141" />
+    </linearGradient>
+    <linearGradient id="glassPrism" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.32" />
+      <stop offset="50%" stop-color="#F5EBDD" stop-opacity="0.14" />
+      <stop offset="100%" stop-color="#D8C3A5" stop-opacity="0.06" />
+    </linearGradient>
+    <linearGradient id="plinth" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2E282A" />
+      <stop offset="100%" stop-color="#191517" />
+    </linearGradient>
+  </defs>
+
+  <rect width="600" height="800" fill="#241F21" />
+  <rect width="600" height="800" fill="url(#studioGlow)" />
+
+  <!-- Architectural Plinth -->
+  <path d="M90 610 L300 680 L510 610 L510 675 L300 745 L90 675 Z" fill="url(#plinth)" stroke="#C6A66B" stroke-opacity="0.28" stroke-width="1.2" />
+  <path d="M90 610 L300 540 L510 610 L300 680 Z" fill="#2C2628" stroke="#D8C3A5" stroke-opacity="0.35" stroke-width="1.2" />
+
+  <!-- Frosted Glass Logic Planes -->
+  <rect x="135" y="180" width="330" height="360" rx="22" fill="url(#glassPrism)" stroke="#F5EBDD" stroke-opacity="0.35" stroke-width="1.5" />
+  <rect x="165" y="215" width="270" height="290" rx="16" fill="none" stroke="#C6A66B" stroke-opacity="0.4" stroke-width="1" />
+
+  <!-- Precision Stacked Champagne-Gold Algorithmic Bars -->
+  <rect x="195" y="255" width="210" height="22" rx="11" fill="url(#goldBar)" />
+  <rect x="195" y="302" width="150" height="22" rx="11" fill="#F5EBDD" fill-opacity="0.85" />
+  <rect x="358" y="302" width="47" height="22" rx="11" fill="url(#goldBar)" />
+  <rect x="235" y="349" width="170" height="22" rx="11" fill="url(#goldBar)" />
+  <rect x="195" y="396" width="120" height="22" rx="11" fill="#D8C3A5" fill-opacity="0.88" />
+  <rect x="328" y="396" width="77" height="22" rx="11" fill="#F5EBDD" fill-opacity="0.7" />
+  <rect x="195" y="443" width="210" height="22" rx="11" fill="url(#goldBar)" />
+
+  <!-- Subtle Structural Alignment Guides -->
+  <line x1="165" y1="140" x2="165" y2="545" stroke="#C6A66B" stroke-opacity="0.18" stroke-dasharray="4 6" />
+  <line x1="435" y1="140" x2="435" y2="545" stroke="#C6A66B" stroke-opacity="0.18" stroke-dasharray="4 6" />
+</svg>

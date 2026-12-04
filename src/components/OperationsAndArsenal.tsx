@@ -112,8 +112,11 @@ export const OperationsAndArsenal: React.FC<OperationsAndArsenalProps> = ({
                   boxShadow: 'var(--shadow-editorial)',
                 }}
               >
-                <div className="absolute inset-0 editorial-zoom">
-                  <OperationVisual variant={proj.visualVariant} />
+                <div data-scroll-image className="absolute inset-0 editorial-zoom">
+                  <OperationVisual
+                    variant={proj.visualVariant}
+                    alt={`${proj.name} — ${proj.category}`}
+                  />
                 </div>
 
                 {/* PC935 Black Bottom Gradient Scrim */}
@@ -377,8 +380,14 @@ export const OperationsAndArsenal: React.FC<OperationsAndArsenalProps> = ({
                     style={{ borderColor: 'var(--hairline)' }}
                   >
                     {/* Primary Visual */}
-                    <div className="absolute inset-0 transition-opacity duration-700 ease-out group-hover:opacity-0">
-                      <ArsenalVisual variant={skill.visualVariant} />
+                    <div
+                      data-scroll-image
+                      className="absolute inset-0 transition-opacity duration-700 ease-out group-hover:opacity-0"
+                    >
+                      <ArsenalVisual
+                        variant={skill.visualVariant}
+                        alt={`${skill.name} — ${skill.category}`}
+                      />
                     </div>
 
                     {/* Secondary Implementation Context (Fades in on hover) */}

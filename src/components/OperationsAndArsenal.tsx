@@ -44,6 +44,143 @@ const statusBadgeStyle = (status: ProjectStatus) => {
   };
 };
 
+interface SkillArsenalCardProps {
+  skill: TechSkill;
+  isSaved: boolean;
+  onSelect: () => void;
+  onToggleSave: (e: React.MouseEvent) => void;
+}
+
+const SkillArsenalCard: React.FC<SkillArsenalCardProps> = ({
+  skill,
+  isSaved,
+  onSelect,
+  onToggleSave,
+}) => {
+  const [tilt, setTilt] = useState({ rx: 0, ry: 0, gx: 50, gy: 50, active: false });
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const px = (e.clientX - rect.left) / rect.width;
+    const py = (e.clientY - rect.top) / rect.height;
+    setTilt({
+      rx: (0.5 - py) * 6,
+      ry: (px - 0.5) * 6,
+      gx: px * 100,
+      gy: py * 100,
+      active: true,
+    });
+  };
+
+  const handleMouseLeave = () => {
+    setTilt({ rx: 0, ry: 0, gx: 50, gy: 50, active: false });
+  };
+
+  return (
+    <div
+      data-scroll-item
+      onClick={onSelect}
+      onMouseMove={handleMouseMove}
+      onMouseLeave={handleMouseLeave}
+      className="group cursor-pointer"
+      style={{ perspective: '1000px' }}
+    >
+      {/* 3:4 Dual-Visual Crossfade Frame with Gentle 3D Perspective & Lighting Response */}
+      <div
+        className="relative aspect-[3/4] w-full overflow-hidden rounded-[24px] border mb-5 transition-all duration-500 ease-out group-hover:shadow-[var(--shadow-card-hover)]"
+        style={{
+          borderColor: tilt.active ? 'var(--color-gold)' : 'var(--hairline)',
+          transform: `rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
+          transformStyle: 'preserve-3d',
+        }}
+      >
+        {/* Primary Visual with Controlled Depth Scale */}
+        <div
+          data-scroll-image
+          className="absolute inset-0 transition-all duration-700 ease-out group-hover:opacity-0 group-hover:scale-[1.04]"
+        >
+          <ArsenalVisual variant={skill.visualVariant} alt={`${skill.name} — ${skill.category}`} />
+        </div>
+
+        {/* Subtle Champagne Gold Lighting Response */}
+        <div
+          className="pointer-events-none absolute inset-0 z-10 transition-opacity duration-500"
+          style={{
+            opacity: tilt.active ? 0.45 : 0,
+            background: `radial-gradient(circle at ${tilt.gx}% ${tilt.gy}%, rgba(198,166,107,0.28), transparent 58%)`,
+          }}
+          aria-hidden="true"
+        />
+
+        {/* Secondary Implementation Context (Fades in on hover) */}
+        <div className="absolute inset-0 opacity-0 transition-opacity duration-700 ease-out group-hover:opacity-100 bg-[#241F21] p-6 flex flex-col justify-center">
+          <div className="flex items-center gap-2 mb-4" style={{ color: 'var(--color-gold)' }}>
+            <Terminal className="h-4 w-4" />
+            <span className="type-micro">PRACTICAL CONTEXT</span>
+          </div>
+          <p
+            className="text-xs leading-relaxed text-[#F5EBDD]/90 border-l-2 pl-3 mb-4"
+            style={{ borderColor: 'var(--color-gold)' }}
+          >
+            {skill.practicalContext}
+          </p>
+          <div className="text-[11px] text-[#D8C3A5]/80">
+            Projects: {skill.relevantProjects.join(', ')}
+          </div>
+        </div>
+
+        {/* Top-Left Category Badge */}
+        <span
+          className="absolute top-4 left-4 z-20 rounded-full px-3 py-1 type-micro"
+          style={{
+            backgroundColor: 'var(--color-gold)',
+            color: '#241F21',
+          }}
+        >
+          {skill.category}
+        </span>
+
+        {/* Top-Right Circular Bookmark Button */}
+        <button
+          type="button"
+          onClick={onToggleSave}
+          aria-label={isSaved ? 'Remove bookmark' : 'Bookmark technology'}
+          className="absolute top-4 right-4 z-20 flex h-9 w-9 items-center justify-center rounded-full border border-[#D8C3A5]/30 bg-[#241F21]/65 text-[#F5EBDD] backdrop-blur-md transition-transform hover:scale-110 cursor-pointer"
+        >
+          {isSaved ? (
+            <Check className="h-4 w-4" style={{ color: 'var(--color-gold)' }} />
+          ) : (
+            <Bookmark className="h-4 w-4" />
+          )}
+        </button>
+
+        {/* Slide-Up Hover CTA Pill */}
+        <div className="absolute inset-x-4 bottom-4 z-20 translate-y-4 opacity-0 transition-all duration-500 ease-out group-hover:translate-y-0 group-hover:opacity-100">
+          <div
+            className="w-full rounded-full py-3 text-center text-[10px] font-semibold uppercase tracking-[0.22em] text-[#F5EBDD] backdrop-blur-xl border border-[#D8C3A5]/30"
+            style={{ backgroundColor: 'rgba(36, 31, 33, 0.92)' }}
+          >
+            Inspect Usage Context
+          </div>
+        </div>
+      </div>
+
+      {/* Card Metadata */}
+      <div className="px-1">
+        <span className="type-micro block mb-1" style={{ color: 'var(--color-gold)' }}>
+          {skill.category}
+        </span>
+        <h3 className="font-serif-editorial text-2xl font-medium leading-snug mb-1">
+          {skill.name}
+        </h3>
+        <p className="text-xs line-clamp-2" style={{ color: 'var(--text-muted)' }}>
+          {skill.usedFor}
+        </p>
+      </div>
+    </div>
+  );
+};
+
 export const OperationsAndArsenal: React.FC<OperationsAndArsenalProps> = ({
   selectedProjectId,
   onSelectProject,
@@ -364,100 +501,15 @@ export const OperationsAndArsenal: React.FC<OperationsAndArsenalProps> = ({
 
           {/* 3-Column Desktop / 2-Column Tablet Grid of 3:4 Dual-Visual Cards */}
           <div data-scroll-group className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-7">
-            {filteredSkills.map((skill) => {
-              const isSaved = !!savedIds[skill.id];
-
-              return (
-                <div
-                  key={skill.id}
-                  data-scroll-item
-                  onClick={() => onSelectSkill(skill.id)}
-                  className="group cursor-pointer"
-                >
-                  {/* 3:4 Dual-Visual Crossfade Frame */}
-                  <div
-                    className="relative aspect-[3/4] w-full overflow-hidden rounded-[24px] border mb-5 transition-shadow duration-500 group-hover:shadow-[var(--shadow-card-hover)]"
-                    style={{ borderColor: 'var(--hairline)' }}
-                  >
-                    {/* Primary Visual */}
-                    <div
-                      data-scroll-image
-                      className="absolute inset-0 transition-opacity duration-700 ease-out group-hover:opacity-0"
-                    >
-                      <ArsenalVisual
-                        variant={skill.visualVariant}
-                        alt={`${skill.name} — ${skill.category}`}
-                      />
-                    </div>
-
-                    {/* Secondary Implementation Context (Fades in on hover) */}
-                    <div className="absolute inset-0 opacity-0 transition-opacity duration-700 ease-out group-hover:opacity-100 bg-[#241F21] p-6 flex flex-col justify-center">
-                      <div className="flex items-center gap-2 mb-4" style={{ color: 'var(--color-gold)' }}>
-                        <Terminal className="h-4 w-4" />
-                        <span className="type-micro">PRACTICAL CONTEXT</span>
-                      </div>
-                      <p
-                        className="text-xs leading-relaxed text-[#F5EBDD]/90 border-l-2 pl-3 mb-4"
-                        style={{ borderColor: 'var(--color-gold)' }}
-                      >
-                        {skill.practicalContext}
-                      </p>
-                      <div className="text-[11px] text-[#D8C3A5]/80">
-                        Projects: {skill.relevantProjects.join(', ')}
-                      </div>
-                    </div>
-
-                    {/* Top-Left Category Badge */}
-                    <span
-                      className="absolute top-4 left-4 z-10 rounded-full px-3 py-1 type-micro"
-                      style={{
-                        backgroundColor: 'var(--color-gold)',
-                        color: '#241F21',
-                      }}
-                    >
-                      {skill.category}
-                    </span>
-
-                    {/* Top-Right Circular Bookmark Button */}
-                    <button
-                      type="button"
-                      onClick={(e) => toggleSave(skill.id, e)}
-                      aria-label={isSaved ? 'Remove bookmark' : 'Bookmark technology'}
-                      className="absolute top-4 right-4 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-[#D8C3A5]/30 bg-[#241F21]/65 text-[#F5EBDD] backdrop-blur-md transition-transform hover:scale-110 cursor-pointer"
-                    >
-                      {isSaved ? (
-                        <Check className="h-4 w-4" style={{ color: 'var(--color-gold)' }} />
-                      ) : (
-                        <Bookmark className="h-4 w-4" />
-                      )}
-                    </button>
-
-                    {/* Slide-Up Hover CTA Pill */}
-                    <div className="absolute inset-x-4 bottom-4 z-10 translate-y-4 opacity-0 transition-all duration-500 ease-out group-hover:translate-y-0 group-hover:opacity-100">
-                      <div
-                        className="w-full rounded-full py-3 text-center text-[10px] font-semibold uppercase tracking-[0.22em] text-[#F5EBDD] backdrop-blur-xl border border-[#D8C3A5]/30"
-                        style={{ backgroundColor: 'rgba(36, 31, 33, 0.92)' }}
-                      >
-                        Inspect Usage Context
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Card Metadata */}
-                  <div className="px-1">
-                    <span className="type-micro block mb-1" style={{ color: 'var(--color-gold)' }}>
-                      {skill.category}
-                    </span>
-                    <h3 className="font-serif-editorial text-2xl font-medium leading-snug mb-1">
-                      {skill.name}
-                    </h3>
-                    <p className="text-xs line-clamp-2" style={{ color: 'var(--text-muted)' }}>
-                      {skill.usedFor}
-                    </p>
-                  </div>
-                </div>
-              );
-            })}
+            {filteredSkills.map((skill) => (
+              <SkillArsenalCard
+                key={skill.id}
+                skill={skill}
+                isSaved={!!savedIds[skill.id]}
+                onSelect={() => onSelectSkill(skill.id)}
+                onToggleSave={(e) => toggleSave(skill.id, e)}
+              />
+            ))}
           </div>
         </div>
       </section>

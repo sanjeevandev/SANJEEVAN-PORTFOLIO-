@@ -1,0 +1,337 @@
+@import "tailwindcss";
+
+:root {
+  --font-serif: 'Cormorant Garamond', Georgia, serif;
+  --font-sans: 'DM Sans', system-ui, -apple-system, sans-serif;
+  --ease-grand: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* Final Approved Five-Colour Palette */
+  --color-gold: #C6A66B;
+  --color-cream: #F5EBDD;
+  --color-white: #FFFFFF;
+  --color-pc935: #241F21;
+  --color-beige: #D8C3A5;
+
+  /* Semantic Aliases mapped strictly to the 5 approved colours */
+  --accent-primary: #C6A66B;
+  --accent-secondary: #D8C3A5;
+  --surface-dark: #241F21;
+
+  --shadow-editorial: 0 28px 70px rgba(36, 31, 33, 0.10);
+  --shadow-panel: 0 16px 48px rgba(36, 31, 33, 0.07);
+  --shadow-luxury: 0 24px 60px rgba(36, 31, 33, 0.12), 0 4px 18px rgba(36, 31, 33, 0.05);
+  --shadow-gold: 0 0 28px rgba(198, 166, 107, 0.20);
+  --shadow-card-hover: 0 32px 72px rgba(36, 31, 33, 0.15), 0 8px 24px rgba(36, 31, 33, 0.06);
+}
+
+/* Light Mode: 70% Warm Cream & Pure White, 20% PC935 Black, 10% Champagne Gold & Soft Beige */
+[data-theme='light'] {
+  --bg-paper: #F5EBDD;
+  --bg-card: #FFFFFF;
+  --bg-deep: #EFE3D2;
+  --text-ink: #241F21;
+  --text-muted: rgba(36, 31, 33, 0.66);
+  --hairline: rgba(36, 31, 33, 0.14);
+  --glass-bg: rgba(255, 255, 255, 0.82);
+  --glass-bg-strong: rgba(245, 235, 221, 0.94);
+  --glass-highlight: rgba(255, 255, 255, 0.85);
+}
+
+/* Dark Mode: PC935 Black canvas with Warm Cream / Pure White text & Champagne Gold accents */
+[data-theme='dark'] {
+  --bg-paper: #241F21;
+  --bg-card: #2C2628;
+  --bg-deep: #1D191B;
+  --text-ink: #F5EBDD;
+  --text-muted: rgba(245, 235, 221, 0.68);
+  --hairline: rgba(216, 195, 165, 0.18);
+  --glass-bg: rgba(36, 31, 33, 0.84);
+  --glass-bg-strong: rgba(36, 31, 33, 0.95);
+  --glass-highlight: rgba(216, 195, 165, 0.12);
+}
+
+html {
+  scroll-behavior: smooth;
+  font-family: var(--font-sans);
+  background-color: var(--bg-paper);
+  color: var(--text-ink);
+  transition: background-color 400ms var(--ease-grand), color 400ms var(--ease-grand);
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background-color: var(--bg-paper);
+  color: var(--text-ink);
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Subtle Champagne Gold Ambient Radial Glow */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background: radial-gradient(75rem 34rem at 10% -8%, rgba(198, 166, 107, 0.12), transparent 60%);
+}
+
+/* Subtle Film Grain Overlay */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9999;
+  opacity: 0.018;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+}
+
+@media (max-width: 767px) {
+  body::after {
+    display: none;
+  }
+}
+
+/* Focus & Selection Polish */
+::selection {
+  background-color: rgba(198, 166, 107, 0.30);
+  color: var(--text-ink);
+}
+
+*:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 3px;
+}
+
+/* 6px Minimalist Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(198, 166, 107, 0.45);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-gold);
+}
+
+/* Fluid Typography Classes */
+.font-serif-editorial {
+  font-family: var(--font-serif);
+}
+.font-sans-ui {
+  font-family: var(--font-sans);
+}
+
+.type-display {
+  font-family: var(--font-serif);
+  font-size: clamp(2.25rem, 4.8vw, 4.75rem);
+  line-height: 0.94;
+  letter-spacing: -0.035em;
+}
+.type-editorial {
+  font-family: var(--font-serif);
+  font-size: clamp(2rem, 4.2vw, 4.2rem);
+  line-height: 0.96;
+  letter-spacing: -0.03em;
+}
+.type-headline {
+  font-family: var(--font-serif);
+  font-size: clamp(1.65rem, 3vw, 3rem);
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+}
+.type-subhead {
+  font-family: var(--font-serif);
+  font-size: clamp(1.1rem, 1.5vw, 1.5rem);
+  line-height: 1.28;
+  letter-spacing: -0.01em;
+}
+.type-kicker {
+  font-family: var(--font-sans);
+  font-size: clamp(9px, 0.7vw, 11px);
+  line-height: 1.4;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+.type-micro {
+  font-family: var(--font-sans);
+  font-size: clamp(8px, 0.65vw, 10px);
+  line-height: 1.2;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+/* Glacier Frosted Glassmorphism & Luxury Card Surfaces */
+.glass-card {
+  position: relative;
+  background: linear-gradient(
+    135deg,
+    var(--glass-bg) 0%,
+    rgba(255, 255, 255, 0.42) 50%,
+    var(--glass-bg) 100%
+  );
+  backdrop-filter: blur(26px) saturate(1.2);
+  -webkit-backdrop-filter: blur(26px) saturate(1.2);
+  border: 1px solid var(--hairline);
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    inset 0 -1px 0 rgba(216, 195, 165, 0.22),
+    var(--shadow-panel);
+  transition: transform 400ms var(--ease-grand), box-shadow 400ms var(--ease-grand), border-color 400ms var(--ease-grand);
+}
+
+[data-theme='dark'] .glass-card {
+  background: linear-gradient(
+    135deg,
+    rgba(36, 31, 33, 0.86) 0%,
+    rgba(48, 41, 44, 0.68) 50%,
+    rgba(36, 31, 33, 0.88) 100%
+  );
+}
+
+.glass-pill {
+  background: var(--glass-bg-strong);
+  backdrop-filter: blur(28px) saturate(1.25);
+  -webkit-backdrop-filter: blur(28px) saturate(1.25);
+  border: 1px solid var(--hairline);
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    inset 0 -1px 0 rgba(198, 166, 107, 0.16),
+    var(--shadow-luxury);
+}
+
+.glass-input {
+  background: transparent;
+  border-bottom: 1px solid var(--hairline);
+  transition: border-color 300ms var(--ease-grand);
+}
+.glass-input:focus {
+  border-bottom-color: var(--color-gold);
+  outline: none;
+}
+
+/* Keyframe Animations */
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes marquee {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+.animate-fade-up {
+  animation: fade-up 700ms var(--ease-grand) both;
+}
+.animate-scale-in {
+  animation: scale-in 450ms var(--ease-grand) both;
+}
+.animate-marquee {
+  display: flex;
+  width: max-content;
+  animation: marquee 34s linear infinite;
+}
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+
+.delay-100 { animation-delay: 100ms; }
+.delay-200 { animation-delay: 200ms; }
+.delay-300 { animation-delay: 300ms; }
+
+/* Editorial Image Slow Zoom */
+.editorial-zoom {
+  transition: transform 1100ms var(--ease-grand);
+}
+.group:hover .editorial-zoom {
+  transform: scale(1.035);
+}
+
+/* Reference-Inspired Admin Dashboard Atmospheric Canvas (Scoped to Dashboard only) */
+.dashboard-canvas {
+  position: relative;
+  background: linear-gradient(
+    180deg,
+    #F5EBDD 0%,
+    #E6D6BF 34%,
+    #7C6B5C 68%,
+    #241F21 100%
+  );
+}
+
+[data-theme='dark'] .dashboard-canvas {
+  background: linear-gradient(
+    180deg,
+    #241F21 0%,
+    #2D2628 40%,
+    #1E191B 75%,
+    #161214 100%
+  );
+}
+
+.dashboard-surface {
+  background-color: #FFFFFF;
+  color: #241F21;
+  border: 1px solid rgba(216, 195, 165, 0.55);
+  box-shadow: 0 18px 48px rgba(36, 31, 33, 0.09), 0 2px 8px rgba(36, 31, 33, 0.04);
+}
+
+[data-theme='dark'] .dashboard-surface {
+  background-color: rgba(36, 31, 33, 0.92);
+  color: #F5EBDD;
+  border: 1px solid rgba(216, 195, 165, 0.20);
+  box-shadow: 0 20px 52px rgba(0, 0, 0, 0.35);
+}
+
+.dashboard-topbar {
+  background-color: rgba(255, 255, 255, 0.94);
+  color: #241F21;
+  border-bottom: 1px solid rgba(216, 195, 165, 0.55);
+  box-shadow: 0 8px 30px rgba(36, 31, 33, 0.06);
+}
+
+[data-theme='dark'] .dashboard-topbar {
+  background-color: rgba(36, 31, 33, 0.90);
+  color: #F5EBDD;
+  border-bottom: 1px solid rgba(216, 195, 165, 0.18);
+}
+
+/* Reduced Motion Guard */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

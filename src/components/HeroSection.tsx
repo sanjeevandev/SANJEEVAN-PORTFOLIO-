@@ -29,7 +29,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onNavigate }) => {
         <img
           src={customBackdrop}
           alt=""
-          className="absolute inset-0 h-full w-full object-cover object-center opacity-60 blur-[1.5px] scale-[1.01]"
+          className="absolute inset-0 h-full w-full object-cover object-center opacity-85"
         />
 
         <div

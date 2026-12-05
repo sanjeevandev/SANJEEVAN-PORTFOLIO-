@@ -269,13 +269,13 @@ export const PortfolioDashboard: React.FC<PortfolioDashboardProps> = ({
       className="dashboard-canvas min-h-screen flex flex-col lg:flex-row overflow-hidden"
       style={{ color: 'var(--text-ink)' }}
     >
-      {/* Custom Gold Wave Backdrop Layer (Less Blur) */}
+      {/* Custom Gold Chevron Backdrop Layer (Full Clarity, No Blur) */}
       <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden" aria-hidden="true">
         <img
           src={customBackdrop}
           alt=""
-          className={`h-full w-full object-cover object-center blur-[1.5px] scale-[1.01] transition-opacity duration-500 ${
-            theme === 'dark' ? 'opacity-45' : 'opacity-30'
+          className={`h-full w-full object-cover object-center transition-opacity duration-500 ${
+            theme === 'dark' ? 'opacity-65' : 'opacity-35'
           }`}
         />
         <div
@@ -435,8 +435,8 @@ export const PortfolioDashboard: React.FC<PortfolioDashboardProps> = ({
               >
                 <img
                   src={customBackdrop}
-                  alt="Champagne-gold wave dashboard backdrop"
-                  className="absolute inset-0 h-full w-full object-cover object-center blur-[1px]"
+                  alt="Gold geometric chevron dashboard backdrop"
+                  className="absolute inset-0 h-full w-full object-cover object-center"
                 />
                 <div
                   className="absolute inset-0"

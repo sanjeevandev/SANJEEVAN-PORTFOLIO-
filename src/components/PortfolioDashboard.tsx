@@ -36,7 +36,7 @@ import {
   type PhotoPosition,
   usePortfolio,
 } from '../context/PortfolioContext';
-import dashboardBackdrop from '../assets/dashboard-backdrop.jpg';
+import customBackdrop from '../assets/custom-backdrop.jpg';
 
 type DashboardTab =
   | 'overview'
@@ -269,13 +269,13 @@ export const PortfolioDashboard: React.FC<PortfolioDashboardProps> = ({
       className="dashboard-canvas min-h-screen flex flex-col lg:flex-row overflow-hidden"
       style={{ color: 'var(--text-ink)' }}
     >
-      {/* Architectural 3D Glass Ribbon Backdrop Layer (Subtle behind dashboard sections) */}
+      {/* Custom Gold Wave Backdrop Layer (Less Blur) */}
       <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden" aria-hidden="true">
         <img
-          src={dashboardBackdrop}
+          src={customBackdrop}
           alt=""
-          className={`h-full w-full object-cover object-center transition-opacity duration-500 ${
-            theme === 'dark' ? 'opacity-20' : 'opacity-35'
+          className={`h-full w-full object-cover object-center blur-[1.5px] scale-[1.01] transition-opacity duration-500 ${
+            theme === 'dark' ? 'opacity-45' : 'opacity-30'
           }`}
         />
         <div
@@ -283,8 +283,8 @@ export const PortfolioDashboard: React.FC<PortfolioDashboardProps> = ({
           style={{
             background:
               theme === 'dark'
-                ? 'linear-gradient(180deg, rgba(36,31,33,0.82) 0%, rgba(36,31,33,0.72) 50%, rgba(27,23,25,0.92) 100%)'
-                : 'linear-gradient(180deg, rgba(245,235,221,0.78) 0%, rgba(245,235,221,0.58) 50%, rgba(36,31,33,0.35) 100%)',
+                ? 'linear-gradient(180deg, rgba(36,31,33,0.62) 0%, rgba(36,31,33,0.52) 50%, rgba(27,23,25,0.78) 100%)'
+                : 'linear-gradient(180deg, rgba(245,235,221,0.72) 0%, rgba(245,235,221,0.52) 50%, rgba(36,31,33,0.35) 100%)',
           }}
         />
       </div>
@@ -434,9 +434,9 @@ export const PortfolioDashboard: React.FC<PortfolioDashboardProps> = ({
                 }}
               >
                 <img
-                  src={dashboardBackdrop}
-                  alt="Abstract champagne-gold architectural glass backdrop"
-                  className="absolute inset-0 h-full w-full object-cover object-center sm:object-right"
+                  src={customBackdrop}
+                  alt="Champagne-gold wave dashboard backdrop"
+                  className="absolute inset-0 h-full w-full object-cover object-center blur-[1px]"
                 />
                 <div
                   className="absolute inset-0"

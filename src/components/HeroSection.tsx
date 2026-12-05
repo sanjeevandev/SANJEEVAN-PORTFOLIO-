@@ -2,7 +2,7 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import { ArrowRight, ArrowUpRight, Award, ChevronDown, ExternalLink } from 'lucide-react';
 import { usePortfolio } from '../context/PortfolioContext';
-import dashboardBackdrop from '../assets/dashboard-backdrop.jpg';
+import customBackdrop from '../assets/custom-backdrop.jpg';
 
 interface HeroSectionProps {
   onNavigate: (id: string) => void;
@@ -27,9 +27,9 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onNavigate }) => {
         aria-hidden="true"
       >
         <img
-          src={dashboardBackdrop}
+          src={customBackdrop}
           alt=""
-          className="absolute inset-0 h-full w-full object-cover object-center opacity-25 mix-blend-luminosity"
+          className="absolute inset-0 h-full w-full object-cover object-center opacity-60 blur-[1.5px] scale-[1.01]"
         />
 
         <div

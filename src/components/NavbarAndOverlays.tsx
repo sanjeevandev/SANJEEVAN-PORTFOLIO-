@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useScroll } from 'framer-motion';
-import { ArrowUpRight, LayoutDashboard, Menu, Moon, Search, Shield, Sun, X } from 'lucide-react';
+import { ArrowUpRight, Menu, Moon, Search, Sun, X } from 'lucide-react';
 import {
   COMMAND_PALETTE_LINKS,
   MARQUEE_ITEMS,
@@ -227,38 +227,38 @@ export const NavbarAndOverlays: React.FC<NavbarAndOverlaysProps> = ({
         </div>
       </div>
 
-      {/* Floating Pill Header */}
-      <header className="fixed top-11 left-0 right-0 z-50 flex justify-center px-4 pointer-events-none">
+      {/* Executive Top Navigation Bar */}
+      <header className="fixed top-9 left-0 right-0 z-50 flex justify-center px-4 sm:px-8 pointer-events-none">
         <nav
           aria-label="Primary Navigation"
-          className={`pointer-events-auto flex items-center justify-between gap-4 md:gap-7 rounded-full px-5 py-2.5 transition-all duration-500 ${
-            scrolled ? 'glass-pill' : 'backdrop-blur-xl border border-[#D8C3A5]/25 bg-[#241F21]/75'
+          className={`pointer-events-auto flex w-full max-w-7xl items-center justify-between gap-6 rounded-xl border px-5 sm:px-7 py-3 transition-all duration-500 ${
+            scrolled
+              ? 'glass-pill'
+              : 'backdrop-blur-md border-[#D8C3A5]/20 bg-[#241F21]/80'
           }`}
           style={{
-            minWidth: 'min(94vw, 880px)',
             color: scrolled ? 'var(--text-ink)' : '#F5EBDD',
           }}
         >
-          {/* Brand Monogram */}
+          {/* Executive Serif Wordmark */}
           <button
             type="button"
             onClick={() => handleNavClick('hero')}
-            className="flex items-center gap-2.5 text-left group cursor-pointer shrink-0"
+            className="flex flex-col text-left group cursor-pointer shrink-0"
           >
-            <span
-              className="flex h-8 w-8 items-center justify-center rounded-full border transition-transform duration-300 group-hover:scale-105"
-              style={{ borderColor: 'var(--color-gold)', color: 'var(--color-gold)' }}
-            >
-              <Shield className="h-3.5 w-3.5" />
+            <span className="font-serif-editorial text-xl sm:text-2xl font-semibold tracking-tight leading-none">
+              {profile.name}
             </span>
-            <span className="font-serif-editorial text-lg font-semibold tracking-tight">
-              {profile.brand}{' '}
-              <span className="opacity-60 font-normal text-sm">{profile.subBrand}</span>
+            <span
+              className="mt-1 text-[9px] font-medium uppercase tracking-[0.26em] opacity-65"
+              style={{ color: scrolled ? 'var(--text-muted)' : '#D8C3A5' }}
+            >
+              Cybersecurity &amp; Systems
             </span>
           </button>
 
-          {/* Desktop Nav Links with Shared-Layout Active Tab */}
-          <div className="hidden lg:flex items-center gap-6">
+          {/* Desktop Editorial Links */}
+          <div className="hidden lg:flex items-center gap-8">
             {NAV_LINKS.map((link) => {
               const isActive = activeSection === link.id;
               return (
@@ -266,15 +266,15 @@ export const NavbarAndOverlays: React.FC<NavbarAndOverlaysProps> = ({
                   key={link.id}
                   type="button"
                   onClick={() => handleNavClick(link.id)}
-                  className="relative py-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] transition-opacity hover:opacity-100 cursor-pointer"
-                  style={{ opacity: isActive ? 1 : 0.72 }}
+                  className="relative py-1 text-[11px] font-medium uppercase tracking-[0.22em] transition-opacity hover:opacity-100 cursor-pointer"
+                  style={{ opacity: isActive ? 1 : 0.68 }}
                 >
                   {link.label}
                   {isActive && (
                     <motion.span
                       layoutId="activeNavTab"
                       transition={{ type: 'spring', stiffness: 380, damping: 32 }}
-                      className="absolute left-0 right-0 -bottom-0.5 h-[2px]"
+                      className="absolute left-0 right-0 -bottom-1 h-[1px]"
                       style={{ backgroundColor: 'var(--color-gold)' }}
                     />
                   )}
@@ -283,45 +283,43 @@ export const NavbarAndOverlays: React.FC<NavbarAndOverlaysProps> = ({
             })}
           </div>
 
-          {/* Right Action Controls */}
-          <div className="flex items-center gap-2">
+          {/* Right Executive Controls */}
+          <div className="flex items-center gap-3 sm:gap-4">
             <button
               type="button"
               onClick={onOpenDashboard}
-              aria-label="Open Portfolio Studio Dashboard"
-              className="flex h-9 items-center gap-1.5 rounded-full border px-3 text-[10px] font-semibold uppercase tracking-[0.18em] transition-all hover:scale-105 cursor-pointer"
-              style={{ borderColor: 'var(--color-gold)', color: 'var(--color-gold)' }}
+              aria-label="Open Portfolio Workspace"
+              className="text-[10px] font-semibold uppercase tracking-[0.22em] border-b border-transparent pb-0.5 transition-colors hover:border-[#C6A66B] cursor-pointer"
+              style={{ color: 'var(--color-gold)' }}
             >
-              <LayoutDashboard className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Studio</span>
+              Manage
             </button>
+
+            <span className="hidden sm:inline-block h-3.5 w-px opacity-20 bg-current" aria-hidden="true" />
 
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
-              aria-label="Open command palette"
-              className="flex h-9 items-center gap-2 rounded-full border px-3 text-[10px] font-semibold uppercase tracking-[0.18em] transition-all hover:scale-105 active:scale-95 cursor-pointer"
-              style={{ borderColor: 'var(--hairline)' }}
+              aria-label="Search portfolio"
+              className="flex h-8 w-8 items-center justify-center rounded-lg transition-opacity opacity-75 hover:opacity-100 cursor-pointer"
             >
-              <Search className="h-3.5 w-3.5" style={{ color: 'var(--color-gold)' }} />
-              <span className="hidden sm:inline opacity-75">⌘K</span>
+              <Search className="h-4 w-4" />
             </button>
 
             <button
               type="button"
               onClick={onToggleTheme}
               aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
-              className="flex h-9 w-9 items-center justify-center rounded-full border transition-all hover:scale-105 active:scale-95 cursor-pointer"
-              style={{ borderColor: 'var(--hairline)' }}
+              className="flex h-8 w-8 items-center justify-center rounded-lg transition-opacity opacity-75 hover:opacity-100 cursor-pointer"
             >
-              {theme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+              {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
 
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
               aria-label="Open menu"
-              className="flex lg:hidden h-9 w-9 items-center justify-center rounded-full border cursor-pointer"
+              className="flex lg:hidden h-8 w-8 items-center justify-center rounded-lg border cursor-pointer"
               style={{ borderColor: 'var(--hairline)' }}
             >
               <Menu className="h-4 w-4" />

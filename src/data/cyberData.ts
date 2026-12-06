@@ -86,6 +86,7 @@ export const NAV_LINKS = [
   { id: 'arsenal', label: 'Arsenal', href: '#arsenal' },
   { id: 'timeline', label: 'Journey', href: '#timeline' },
   { id: 'terminal', label: 'Terminal', href: '#terminal' },
+  { id: 'cyber-lab', label: 'Cyber Lab', href: '#cyber-lab' },
   { id: 'contact', label: 'Comms', href: '#contact' },
 ] as const;
 

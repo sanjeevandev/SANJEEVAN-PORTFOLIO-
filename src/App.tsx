@@ -8,6 +8,7 @@ import { OperationsAndArsenal } from './components/OperationsAndArsenal';
 import { JourneyAndTerminal } from './components/JourneyAndTerminal';
 import { DossierContactAssistant } from './components/DossierContactAssistant';
 import { PortfolioDashboard } from './components/PortfolioDashboard';
+import { CyberVerse } from './components/CyberVerse';
 
 const SECTION_IDS = [
   'hero',
@@ -17,6 +18,7 @@ const SECTION_IDS = [
   'arsenal',
   'timeline',
   'terminal',
+  'cyber-lab',
   'contact',
 ];
 
@@ -97,6 +99,7 @@ export function App() {
               onSelectSkill={setSelectedSkillId}
             />
             <JourneyAndTerminal onNavigate={handleNavigate} />
+            <CyberVerse />
             <DossierContactAssistant onNavigate={handleNavigate} />
           </main>
         </div>

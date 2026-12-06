@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
+  ArrowLeft,
+  ArrowRight,
   ArrowUpRight,
   Award,
   ChevronDown,
@@ -128,10 +130,16 @@ export const OperationsAndArsenal: React.FC<OperationsAndArsenalProps> = ({
   onSelectSkill,
 }) => {
   const { projects, credentials, skills } = usePortfolio();
+  const [activeProjectIdx, setActiveProjectIdx] = useState(0);
+  const [projMouse, setProjMouse] = useState({ x: 0, y: 0 });
   const [certFilter, setCertFilter] = useState<'All' | 'Completed' | 'In Progress'>('All');
   const [expandedCertId, setExpandedCertId] = useState<string | null>('ibm-cybersecurity');
   const [activeCategory, setActiveCategory] = useState<string>('All');
   const [exhibitionMouse, setExhibitionMouse] = useState({ x: 0, y: 0 });
+
+  const safeProjectIdx = projects.length > 0 ? activeProjectIdx % projects.length : 0;
+  const featuredProject = projects[safeProjectIdx];
+  const isOddProject = safeProjectIdx % 2 === 1;
 
   const selectedProject: ProjectCase | undefined = projects.find((p) => p.id === selectedProjectId);
   const selectedSkill: TechSkill | undefined = skills.find((s) => s.id === selectedSkillId);
@@ -146,103 +154,204 @@ export const OperationsAndArsenal: React.FC<OperationsAndArsenalProps> = ({
 
   return (
     <>
-      {/* SECTION 1: PROJECT INTELLIGENCE (EDITORIAL GALLERY + TECHNICAL DOSSIERS) */}
-      <section id="operations" className="relative py-24 sm:py-32 px-6 sm:px-10">
+      {/* SECTION 1: SELECTED PROJECTS — CINEMATIC EDITORIAL SHOWCASE (ONE FEATURED PROJECT AT A TIME) */}
+      <section
+        id="operations"
+        onMouseMove={(e) => {
+          const rect = e.currentTarget.getBoundingClientRect();
+          setProjMouse({
+            x: ((e.clientX - rect.left) / rect.width - 0.5) * 2,
+            y: ((e.clientY - rect.top) / rect.height - 0.5) * 2,
+          });
+        }}
+        onMouseLeave={() => setProjMouse({ x: 0, y: 0 })}
+        className="relative py-24 sm:py-32 px-6 sm:px-10 overflow-hidden"
+        style={{ fontFamily: "'Manrope', sans-serif" }}
+      >
         <div
           data-scroll-divider
           className="mx-auto max-w-7xl h-px mb-16 sm:mb-20"
           style={{ backgroundColor: 'var(--hairline)' }}
         />
         <div className="mx-auto max-w-7xl">
+          {/* Header + Elegant Navigation Indicators */}
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-14">
             <div>
-              <p className="type-kicker mb-3" style={{ color: 'var(--color-gold)' }}>
-                PROJECT INTELLIGENCE // 0{projects.length} BUILDS
+              <p className="type-kicker mb-3 text-[#EFA15F]">
+                CINEMATIC SHOWCASE // 0{safeProjectIdx + 1} OF 0{projects.length}
               </p>
-              <h2 data-scroll-mask className="type-editorial font-medium">
-                Selected <span className="italic font-light">Projects</span>
+              <h2
+                data-scroll-mask
+                className="type-editorial font-normal"
+                style={{ fontFamily: "'Instrument Serif', serif" }}
+              >
+                Selected <span className="italic">Projects</span>
               </h2>
             </div>
-            <p data-scroll-reveal className="max-w-md text-sm leading-relaxed" style={{ color: 'var(--text-muted)' }}>
-              Practical security tooling, encryption utilities, full-stack web applications, and
-              local AI experiments—each paired with an expandable technical dossier.
-            </p>
-          </div>
 
-          {/* 12-Column Staggered Editorial Grid */}
-          <div data-scroll-group className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8">
-            {projects.map((proj) => (
-              <article
-                key={proj.id}
-                data-scroll-item
-                onClick={() => onSelectProject(proj.id)}
-                className={`group relative overflow-hidden rounded-[24px] border cursor-pointer transition-shadow duration-500 ${
-                  proj.span === 'wide' ? 'lg:col-span-7 min-h-[410px]' : 'lg:col-span-5 min-h-[410px]'
-                }`}
-                style={{
-                  borderColor: 'var(--hairline)',
-                  boxShadow: 'var(--shadow-editorial)',
-                }}
-              >
-                <div data-scroll-image className="absolute inset-0 editorial-zoom">
-                  <OperationVisual
-                    variant={proj.visualVariant}
-                    alt={`${proj.name} — ${proj.category}`}
-                  />
+            {/* Minimal Navigation Controls */}
+            {projects.length > 1 && (
+              <div className="flex items-center gap-4">
+                <div className="hidden sm:flex items-center gap-2">
+                  {projects.map((p, idx) => {
+                    const isCurrent = idx === safeProjectIdx;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => setActiveProjectIdx(idx)}
+                        aria-label={`View ${p.name}`}
+                        className="group flex items-center gap-1.5 px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] transition-opacity cursor-pointer"
+                        style={{ opacity: isCurrent ? 1 : 0.45 }}
+                      >
+                        <span
+                          className="h-1.5 rounded-full transition-all duration-300"
+                          style={{
+                            width: isCurrent ? '22px' : '6px',
+                            backgroundColor: isCurrent ? '#EFA15F' : 'var(--text-muted)',
+                          }}
+                        />
+                        <span>0{idx + 1}</span>
+                      </button>
+                    );
+                  })}
                 </div>
 
-                {/* PC935 Black Bottom Gradient Scrim */}
-                <div className="absolute inset-0 bg-gradient-to-t from-[#241F21] via-[#241F21]/65 to-transparent" />
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setActiveProjectIdx((prev) => (prev - 1 + projects.length) % projects.length)
+                    }
+                    aria-label="Previous project"
+                    className="flex h-10 w-10 items-center justify-center rounded-full border transition-colors hover:border-[#EFA15F] cursor-pointer"
+                    style={{ borderColor: 'var(--hairline)' }}
+                  >
+                    <ArrowLeft className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveProjectIdx((prev) => (prev + 1) % projects.length)}
+                    aria-label="Next project"
+                    className="flex h-10 w-10 items-center justify-center rounded-full border transition-colors hover:border-[#EFA15F] cursor-pointer"
+                    style={{ borderColor: 'var(--hairline)' }}
+                  >
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
 
-                {/* Top Corner Meta + Arrow */}
-                <div className="relative z-10 flex items-center justify-between p-6 sm:p-8">
-                  <div className="flex items-center gap-2.5">
-                    <span
-                      className="rounded-full border px-3.5 py-1 type-micro backdrop-blur-md"
-                      style={{
-                        borderColor: 'rgba(216, 195, 165, 0.3)',
-                        backgroundColor: 'rgba(36, 31, 33, 0.72)',
-                        color: '#F5EBDD',
-                      }}
-                    >
-                      {proj.code}
+          {/* Spacious Asymmetric Single-Project Composition (Zero Outer Card Box) */}
+          {featuredProject && (
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={featuredProject.id}
+                initial={{ opacity: 0, y: 18 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -14 }}
+                transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+                className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16 items-center"
+              >
+                {/* Visual Centerpiece (Alternates Left/Right for distinct composition) */}
+                <div
+                  className={`lg:col-span-7 ${isOddProject ? 'lg:order-2' : 'lg:order-1'}`}
+                  style={{ perspective: '1200px' }}
+                >
+                  <div
+                    onClick={() => onSelectProject(featuredProject.id)}
+                    className="group relative cursor-pointer"
+                    style={{
+                      transform: `rotateX(${-projMouse.y * 2.2}deg) rotateY(${
+                        projMouse.x * 2.2
+                      }deg) translate3d(${projMouse.x * 10}px, ${projMouse.y * 8}px, 0)`,
+                      transition: 'transform 350ms cubic-bezier(0.16, 1, 0.3, 1)',
+                    }}
+                  >
+                    <div className="relative aspect-[16/10] w-full overflow-hidden rounded-[22px] shadow-[0_32px_70px_rgba(25,25,25,0.22)]">
+                      <div className="h-full w-full transition-transform duration-1000 ease-out group-hover:scale-[1.03]">
+                        <OperationVisual
+                          variant={featuredProject.visualVariant}
+                          alt={`${featuredProject.name} — ${featuredProject.category}`}
+                        />
+                      </div>
+                    </div>
+                    {/* Soft Floor Shadow Beneath Floating Preview */}
+                    <div
+                      className="mx-auto mt-4 h-3 w-3/4 rounded-full blur-xl opacity-25"
+                      style={{ backgroundColor: '#191919' }}
+                      aria-hidden="true"
+                    />
+                  </div>
+                </div>
+
+                {/* Editorial Typography Beside Preview (Unboxed) */}
+                <div
+                  className={`lg:col-span-5 space-y-6 ${
+                    isOddProject ? 'lg:order-1' : 'lg:order-2'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span className="text-[10px] font-semibold uppercase tracking-[0.24em] text-[#EFA15F]">
+                      {featuredProject.code} // {featuredProject.category}
                     </span>
                     <span
-                      className="rounded-full px-3 py-1 type-micro backdrop-blur-md"
-                      style={statusBadgeStyle(proj.status)}
+                      className="rounded-full px-3 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em]"
+                      style={statusBadgeStyle(featuredProject.status)}
                     >
-                      {proj.status}
+                      {featuredProject.status}
                     </span>
                   </div>
 
-                  <span className="flex h-10 w-10 items-center justify-center rounded-full border border-[#D8C3A5]/30 bg-[#241F21]/55 text-[#F5EBDD] backdrop-blur-md transition-transform duration-300 group-hover:translate-x-1 group-hover:-translate-y-1">
-                    <ArrowUpRight className="h-4 w-4" />
-                  </span>
-                </div>
-
-                {/* Bottom Editorial Copy */}
-                <div className="relative z-10 mt-auto flex flex-col justify-end p-6 sm:p-8 pt-24 text-[#F5EBDD]">
-                  <p className="type-kicker mb-2" style={{ color: 'var(--color-gold)' }}>
-                    {proj.kicker}
-                  </p>
-                  <h3 className="font-serif-editorial text-2xl sm:text-3xl font-medium leading-tight mb-2 text-[#FFFFFF]">
-                    {proj.name}
+                  <h3
+                    className="text-4xl sm:text-5xl font-normal leading-[1.04] tracking-tight"
+                    style={{ fontFamily: "'Instrument Serif', serif" }}
+                  >
+                    {featuredProject.name}
                   </h3>
-                  <p className="text-sm text-[#F5EBDD]/80 max-w-xl mb-4 line-clamp-2">{proj.overview}</p>
-                  <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-[#D8C3A5]/20">
-                    {proj.techStack.slice(0, 4).map((tech) => (
-                      <span
-                        key={tech}
-                        className="rounded-full border border-[#D8C3A5]/25 px-2.5 py-0.5 text-[10px] tracking-wider text-[#F5EBDD]/85"
-                      >
+
+                  <p className="text-sm sm:text-base leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+                    {featuredProject.overview}
+                  </p>
+
+                  {/* Minimal Tech Stack Line */}
+                  <div
+                    className="flex flex-wrap gap-x-4 gap-y-2 border-y py-4 text-xs"
+                    style={{ borderColor: 'var(--hairline)' }}
+                  >
+                    {featuredProject.techStack.map((tech) => (
+                      <span key={tech} className="font-medium tracking-wide">
                         {tech}
                       </span>
                     ))}
                   </div>
+
+                  {/* Understated Explore Project & GitHub Links */}
+                  <div className="flex flex-wrap items-center gap-6 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => onSelectProject(featuredProject.id)}
+                      className="group inline-flex items-center gap-2 border-b border-[#EFA15F] pb-1 text-xs font-semibold uppercase tracking-[0.22em] cursor-pointer"
+                    >
+                      <span>Explore Project</span>
+                      <ArrowUpRight className="h-4 w-4 text-[#EFA15F] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                    </button>
+
+                    <a
+                      href={featuredProject.githubUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 text-xs font-medium opacity-75 hover:opacity-100 transition-opacity"
+                    >
+                      <span>{featuredProject.githubLabel}</span>
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </a>
+                  </div>
                 </div>
-              </article>
-            ))}
-          </div>
+              </motion.div>
+            </AnimatePresence>
+          )}
         </div>
       </section>
 

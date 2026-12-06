@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { PortfolioProvider } from './context/PortfolioContext';
 import { useCinematicScroll } from './hooks/useCinematicScroll';
 import { NavbarAndOverlays } from './components/NavbarAndOverlays';
@@ -9,6 +9,8 @@ import { JourneyAndTerminal } from './components/JourneyAndTerminal';
 import { DossierContactAssistant } from './components/DossierContactAssistant';
 import { PortfolioDashboard } from './components/PortfolioDashboard';
 import { CyberVerse } from './components/CyberVerse';
+
+const CyberVerseGame = lazy(() => import('./components/CyberVerseGame'));
 
 const SECTION_IDS = [
   'hero',
@@ -24,7 +26,7 @@ const SECTION_IDS = [
 
 export function App() {
   const [theme, setTheme] = useState<'dark' | 'light'>('light');
-  const [viewMode, setViewMode] = useState<'portfolio' | 'dashboard'>('portfolio');
+  const [viewMode, setViewMode] = useState<'portfolio' | 'dashboard' | 'cyberverse'>('portfolio');
   const [activeSection, setActiveSection] = useState<string>('operations');
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [selectedSkillId, setSelectedSkillId] = useState<string | null>(null);
@@ -65,7 +67,22 @@ export function App() {
 
   return (
     <PortfolioProvider>
-      {viewMode === 'dashboard' ? (
+      {viewMode === 'cyberverse' ? (
+        <Suspense
+          fallback={
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#191919] text-[#F5EFE5]">
+              <div className="text-center">
+                <div className="text-xs uppercase tracking-[0.25em] text-[#EFA15F] mb-2">
+                  INITIALIZING FACILITY
+                </div>
+                <div className="font-serif-editorial text-3xl">Loading CyberVerse 3D...</div>
+              </div>
+            </div>
+          }
+        >
+          <CyberVerseGame onExit={() => setViewMode('portfolio')} />
+        </Suspense>
+      ) : viewMode === 'dashboard' ? (
         <PortfolioDashboard
           theme={theme}
           onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
@@ -87,10 +104,14 @@ export function App() {
               setSelectedSkillId(id);
             }}
             onOpenDashboard={() => setViewMode('dashboard')}
+            onEnterCyberVerse={() => setViewMode('cyberverse')}
           />
 
           <main>
-            <HeroSection onNavigate={handleNavigate} />
+            <HeroSection
+              onNavigate={handleNavigate}
+              onEnterCyberVerse={() => setViewMode('cyberverse')}
+            />
             <AboutSection />
             <OperationsAndArsenal
               selectedProjectId={selectedProjectId}

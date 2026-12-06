@@ -16,6 +16,7 @@ interface NavbarAndOverlaysProps {
   onSelectProject: (id: string) => void;
   onSelectSkill: (id: string) => void;
   onOpenDashboard: () => void;
+  onEnterCyberVerse: () => void;
 }
 
 interface SearchResultItem {
@@ -35,6 +36,7 @@ export const NavbarAndOverlays: React.FC<NavbarAndOverlaysProps> = ({
   onSelectProject,
   onSelectSkill,
   onOpenDashboard,
+  onEnterCyberVerse,
 }) => {
   const { profile, projects, credentials, skills } = usePortfolio();
   const [scrolled, setScrolled] = useState(false);
@@ -76,6 +78,14 @@ export const NavbarAndOverlays: React.FC<NavbarAndOverlaysProps> = ({
     const q = query.trim().toLowerCase();
 
     const actionMatches: SearchResultItem[] = [
+      {
+        id: 'act-cyberverse',
+        kind: 'ACTION' as const,
+        kicker: '3D EXPERIENCE // FACILITY',
+        title: 'Enter CyberVerse 3D Game',
+        meta: 'Explore 5-room cybersecurity facility & play 3 missions',
+        targetSection: 'cyberverse',
+      },
       {
         id: 'act-dashboard',
         kind: 'ACTION' as const,
@@ -151,7 +161,9 @@ export const NavbarAndOverlays: React.FC<NavbarAndOverlaysProps> = ({
 
   const activateResult = (res: SearchResultItem) => {
     setSearchOpen(false);
-    if (res.id === 'act-dashboard') {
+    if (res.id === 'act-cyberverse') {
+      onEnterCyberVerse();
+    } else if (res.id === 'act-dashboard') {
       onOpenDashboard();
     } else if (res.id === 'act-theme') {
       onToggleTheme();
@@ -287,10 +299,19 @@ export const NavbarAndOverlays: React.FC<NavbarAndOverlaysProps> = ({
           <div className="flex items-center gap-3 sm:gap-4">
             <button
               type="button"
-              onClick={onOpenDashboard}
-              aria-label="Open Portfolio Workspace"
+              onClick={onEnterCyberVerse}
+              aria-label="Enter CyberVerse 3D Facility"
               className="text-[10px] font-semibold uppercase tracking-[0.22em] border-b border-transparent pb-0.5 transition-colors hover:border-[#C6A66B] cursor-pointer"
               style={{ color: 'var(--color-gold)' }}
+            >
+              CyberVerse
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenDashboard}
+              aria-label="Open Portfolio Workspace"
+              className="hidden sm:inline-block text-[10px] font-semibold uppercase tracking-[0.22em] border-b border-transparent pb-0.5 transition-colors opacity-80 hover:opacity-100 hover:border-[#C6A66B] cursor-pointer"
             >
               Manage
             </button>

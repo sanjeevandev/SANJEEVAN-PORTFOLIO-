@@ -99,7 +99,7 @@ const SkillArsenalCard: React.FC<SkillArsenalCardProps> = ({
           data-scroll-image
           className="absolute inset-0 transition-all duration-700 ease-out group-hover:opacity-0 group-hover:scale-[1.04]"
         >
-          <ArsenalVisual variant={skill.visualVariant} alt={`${skill.name} — ${skill.category}`} />
+          <ArsenalVisual skillId={skill.id} skillName={skill.name} />
         </div>
 
         {/* Subtle Champagne Gold Lighting Response */}

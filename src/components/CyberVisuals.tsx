@@ -1,4 +1,5 @@
 import React from 'react';
+import { TechBrandMark } from './TechBrandMarks';
 
 interface OperationVisualProps {
   variant: 'attacktrace' | 'aegis' | 'hepna' | 'spot' | 'chat' | 'ailab';
@@ -61,51 +62,14 @@ export const OperationVisual: React.FC<OperationVisualProps> = ({
 };
 
 interface ArsenalVisualProps {
-  variant: 'programming' | 'web' | 'cyber' | 'tools' | 'ai';
-  alt?: string;
+  skillId: string;
+  skillName: string;
 }
 
-const SKILL_IMAGE_MAP: Record<
-  ArsenalVisualProps['variant'],
-  { src: string; defaultAlt: string }
-> = {
-  programming: {
-    src: '/images/skills/programming.svg',
-    defaultAlt:
-      'Programming — Architectural illustration of algorithmic logic bars and frosted glass planes',
-  },
-  web: {
-    src: '/images/skills/web-development.jpg',
-    defaultAlt:
-      'Web Development — 3D editorial illustration of floating modular interface grid planes',
-  },
-  cyber: {
-    src: '/images/skills/cybersecurity.jpg',
-    defaultAlt:
-      'Cybersecurity — 3D editorial illustration of a faceted geometric shield core and defensive rings',
-  },
-  tools: {
-    src: '/images/skills/developer-tools.jpg',
-    defaultAlt:
-      'Developer Tools — 3D editorial illustration of precision branching conduits and version control rings',
-  },
-  ai: {
-    src: '/images/skills/artificial-intelligence.jpg',
-    defaultAlt:
-      'Artificial Intelligence — 3D editorial illustration of suspended champagne-gold neural lattice nodes',
-  },
-};
-
-export const ArsenalVisual: React.FC<ArsenalVisualProps> = ({ variant, alt }) => {
-  const asset = SKILL_IMAGE_MAP[variant];
+export const ArsenalVisual: React.FC<ArsenalVisualProps> = ({ skillId, skillName }) => {
   return (
     <div className="relative w-full h-full overflow-hidden bg-[#241F21]">
-      <img
-        src={asset.src}
-        alt={alt ?? asset.defaultAlt}
-        loading="lazy"
-        className="h-full w-full object-cover object-center"
-      />
+      <TechBrandMark skillId={skillId} skillName={skillName} />
     </div>
   );
 };

@@ -3,11 +3,8 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowUpRight,
   Award,
-  Bookmark,
-  Check,
   ChevronDown,
   ExternalLink,
-  Terminal,
   X,
 } from 'lucide-react';
 import {
@@ -44,138 +41,83 @@ const statusBadgeStyle = (status: ProjectStatus) => {
   };
 };
 
-interface SkillArsenalCardProps {
+interface ExhibitionSculptureProps {
   skill: TechSkill;
-  isSaved: boolean;
+  index: number;
+  mouseOffset: { x: number; y: number };
   onSelect: () => void;
-  onToggleSave: (e: React.MouseEvent) => void;
 }
 
-const SkillArsenalCard: React.FC<SkillArsenalCardProps> = ({
+const ExhibitionSculpture: React.FC<ExhibitionSculptureProps> = ({
   skill,
-  isSaved,
+  index,
+  mouseOffset,
   onSelect,
-  onToggleSave,
 }) => {
-  const [tilt, setTilt] = useState({ rx: 0, ry: 0, gx: 50, gy: 50, active: false });
+  // Varied scale & depth hierarchy so the exhibition feels organic, never a rigid card grid
+  const isHeroExhibit = index % 4 === 0;
+  const isCompactExhibit = index % 4 === 2;
+  const depthFactor = isHeroExhibit ? 16 : isCompactExhibit ? 8 : 12;
+  const staggerOffset =
+    index % 3 === 1 ? 'lg:translate-y-10' : index % 3 === 2 ? 'lg:-translate-y-4' : '';
 
-  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const px = (e.clientX - rect.left) / rect.width;
-    const py = (e.clientY - rect.top) / rect.height;
-    setTilt({
-      rx: (0.5 - py) * 6,
-      ry: (px - 0.5) * 6,
-      gx: px * 100,
-      gy: py * 100,
-      active: true,
-    });
-  };
-
-  const handleMouseLeave = () => {
-    setTilt({ rx: 0, ry: 0, gx: 50, gy: 50, active: false });
-  };
+  const sizeClass = isHeroExhibit
+    ? 'h-32 w-32 sm:h-36 sm:w-36'
+    : isCompactExhibit
+    ? 'h-24 w-24 sm:h-28 sm:w-28'
+    : 'h-28 w-28 sm:h-32 sm:w-32';
 
   return (
-    <div
+    <button
+      type="button"
       data-scroll-item
       onClick={onSelect}
-      onMouseMove={handleMouseMove}
-      onMouseLeave={handleMouseLeave}
-      className="group cursor-pointer"
-      style={{
-        perspective: '1000px',
-        fontFamily: "'Manrope', sans-serif",
-      }}
+      className={`group relative flex flex-col items-center text-center py-6 px-4 cursor-pointer focus-visible:outline-none ${staggerOffset}`}
+      style={{ fontFamily: "'Manrope', sans-serif" }}
     >
-      {/* Sculpted Exhibition Stage (No excessive borders or box-within-box) */}
+      {/* Open Floating Sculpture (Zero card box, zero border, zero black rectangle) */}
       <div
-        className="relative aspect-[3/4] w-full overflow-hidden rounded-[26px] mb-5 transition-all duration-500 ease-out group-hover:-translate-y-1.5"
+        className="relative transition-transform duration-700 ease-out group-hover:-translate-y-2.5"
         style={{
-          backgroundColor: '#191919',
-          border: `1px solid ${tilt.active ? 'rgba(239, 161, 95, 0.55)' : 'rgba(232, 220, 206, 0.16)'}`,
-          boxShadow: tilt.active
-            ? '0 28px 60px rgba(25, 25, 25, 0.35)'
-            : '0 18px 42px rgba(25, 25, 25, 0.16)',
-          transform: `rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
-          transformStyle: 'preserve-3d',
+          transform: `translate3d(${mouseOffset.x * depthFactor}px, ${
+            mouseOffset.y * depthFactor
+          }px, 0)`,
         }}
       >
-        {/* Primary Sculpted Visual */}
         <div
-          data-scroll-image
-          className="absolute inset-0 transition-all duration-700 ease-out group-hover:opacity-0 group-hover:scale-[1.04]"
+          className="animate-float"
+          style={{ animationDelay: `${(index % 5) * 0.45}s`, animationDuration: '7s' }}
         >
-          <ArsenalVisual skillId={skill.id} skillName={skill.name} />
+          <ArsenalVisual skillId={skill.id} skillName={skill.name} sizeClass={sizeClass} />
         </div>
 
-        {/* Soft Studio Lighting Response */}
+        {/* Soft Studio Floor Shadow beneath the floating object */}
         <div
-          className="pointer-events-none absolute inset-0 z-10 transition-opacity duration-500"
-          style={{
-            opacity: tilt.active ? 0.5 : 0,
-            background: `radial-gradient(circle at ${tilt.gx}% ${tilt.gy}%, rgba(239,161,95,0.22), transparent 58%)`,
-          }}
+          className="mx-auto mt-3 h-2.5 w-20 rounded-full blur-md opacity-25 transition-all duration-500 group-hover:w-24 group-hover:opacity-40"
+          style={{ backgroundColor: '#191919' }}
           aria-hidden="true"
         />
-
-        {/* Secondary Implementation Context (Fades in on hover) */}
-        <div className="absolute inset-0 opacity-0 transition-opacity duration-700 ease-out group-hover:opacity-100 bg-[#191919] p-6 flex flex-col justify-center">
-          <div className="flex items-center gap-2 mb-4 text-[#EFA15F]">
-            <Terminal className="h-4 w-4" />
-            <span className="type-micro">PRACTICAL CONTEXT</span>
-          </div>
-          <p className="text-xs leading-relaxed text-[#F5EFE5]/90 border-l-2 border-[#EFA15F] pl-3 mb-4">
-            {skill.practicalContext}
-          </p>
-          <div className="text-[11px] text-[#E8DCCE]/80">
-            Projects: {skill.relevantProjects.join(', ')}
-          </div>
-        </div>
-
-        {/* Top-Left Minimal Category Pill */}
-        <span className="absolute top-4 left-4 z-20 rounded-full bg-[#E8DCCE]/15 border border-[#E8DCCE]/25 px-3 py-1 text-[9px] font-semibold uppercase tracking-[0.18em] text-[#F5EFE5] backdrop-blur-md">
-          {skill.category}
-        </span>
-
-        {/* Top-Right Circular Bookmark Button */}
-        <button
-          type="button"
-          onClick={onToggleSave}
-          aria-label={isSaved ? 'Remove bookmark' : 'Bookmark technology'}
-          className="absolute top-4 right-4 z-20 flex h-9 w-9 items-center justify-center rounded-full border border-[#E8DCCE]/25 bg-[#191919]/70 text-[#F5EFE5] backdrop-blur-md transition-transform hover:scale-110 cursor-pointer"
-        >
-          {isSaved ? (
-            <Check className="h-4 w-4 text-[#EFA15F]" />
-          ) : (
-            <Bookmark className="h-4 w-4" />
-          )}
-        </button>
-
-        {/* Slide-Up Hover CTA Pill */}
-        <div className="absolute inset-x-4 bottom-4 z-20 translate-y-4 opacity-0 transition-all duration-500 ease-out group-hover:translate-y-0 group-hover:opacity-100">
-          <div className="w-full rounded-full py-3 text-center text-[10px] font-semibold uppercase tracking-[0.22em] text-[#191919] bg-[#EFA15F]">
-            Inspect Usage Context
-          </div>
-        </div>
       </div>
 
-      {/* Exhibition Label Metadata (Instrument Serif + Manrope) */}
-      <div className="px-1">
-        <span className="text-[10px] font-semibold uppercase tracking-[0.2em] block mb-1 text-[#EFA15F]">
-          {skill.category}
-        </span>
-        <h3
-          className="text-2xl font-normal leading-snug mb-1"
-          style={{ fontFamily: "'Instrument Serif', serif" }}
-        >
-          {skill.name}
-        </h3>
-        <p className="text-xs line-clamp-2" style={{ color: 'var(--text-muted)' }}>
-          {skill.usedFor}
-        </p>
-      </div>
-    </div>
+      {/* Direct Typography Label Beneath Object */}
+      <span className="mt-4 text-[10px] font-semibold uppercase tracking-[0.22em] text-[#EFA15F]">
+        {skill.category}
+      </span>
+      <h3
+        className="mt-1 text-2xl sm:text-3xl font-normal tracking-tight transition-colors group-hover:text-[#EFA15F]"
+        style={{ fontFamily: "'Instrument Serif', serif" }}
+      >
+        {skill.name}
+      </h3>
+
+      {/* Subtle Unboxed Description Revealed on Hover */}
+      <p
+        className="mt-2 max-w-[230px] text-xs leading-relaxed opacity-70 lg:opacity-0 transition-opacity duration-300 lg:group-hover:opacity-90"
+        style={{ color: 'var(--text-muted)' }}
+      >
+        {skill.usedFor}
+      </p>
+    </button>
   );
 };
 
@@ -189,7 +131,7 @@ export const OperationsAndArsenal: React.FC<OperationsAndArsenalProps> = ({
   const [certFilter, setCertFilter] = useState<'All' | 'Completed' | 'In Progress'>('All');
   const [expandedCertId, setExpandedCertId] = useState<string | null>('ibm-cybersecurity');
   const [activeCategory, setActiveCategory] = useState<string>('All');
-  const [savedIds, setSavedIds] = useState<Record<string, boolean>>({});
+  const [exhibitionMouse, setExhibitionMouse] = useState({ x: 0, y: 0 });
 
   const selectedProject: ProjectCase | undefined = projects.find((p) => p.id === selectedProjectId);
   const selectedSkill: TechSkill | undefined = skills.find((s) => s.id === selectedSkillId);
@@ -201,11 +143,6 @@ export const OperationsAndArsenal: React.FC<OperationsAndArsenalProps> = ({
     activeCategory === 'All'
       ? skills
       : skills.filter((item) => item.category === activeCategory);
-
-  const toggleSave = (id: string, e: React.MouseEvent) => {
-    e.stopPropagation();
-    setSavedIds((prev) => ({ ...prev, [id]: !prev[id] }));
-  };
 
   return (
     <>
@@ -456,18 +393,29 @@ export const OperationsAndArsenal: React.FC<OperationsAndArsenalProps> = ({
         </div>
       </section>
 
-      {/* SECTION 3: INTERACTIVE TECHNICAL ARSENAL (3:4 DUAL-VISUAL CARDS) */}
-      <section id="arsenal" className="relative py-24 sm:py-32 px-6 sm:px-10">
+      {/* SECTION 3: OPEN 3D TECHNOLOGY EXHIBITION (NO RECTANGULAR CARDS) */}
+      <section
+        id="arsenal"
+        onMouseMove={(e) => {
+          const rect = e.currentTarget.getBoundingClientRect();
+          setExhibitionMouse({
+            x: ((e.clientX - rect.left) / rect.width - 0.5) * 2,
+            y: ((e.clientY - rect.top) / rect.height - 0.5) * 2,
+          });
+        }}
+        onMouseLeave={() => setExhibitionMouse({ x: 0, y: 0 })}
+        className="relative py-24 sm:py-32 px-6 sm:px-10 overflow-hidden"
+      >
         <div
           data-scroll-divider
           className="mx-auto max-w-7xl h-px mb-16 sm:mb-20"
           style={{ backgroundColor: 'var(--hairline)' }}
         />
         <div className="mx-auto max-w-7xl">
-          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-12">
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-16">
             <div>
               <p className="type-kicker mb-3 text-[#EFA15F]">
-                SCULPTED TECH GALLERY // {skills.length} EXHIBITS
+                OPEN 3D TECHNOLOGY EXHIBITION // {skills.length} OBJECTS
               </p>
               <h2
                 data-scroll-mask
@@ -489,9 +437,9 @@ export const OperationsAndArsenal: React.FC<OperationsAndArsenalProps> = ({
                     onClick={() => setActiveCategory(cat)}
                     className="rounded-full border px-4 py-2 text-[10px] font-semibold uppercase tracking-[0.18em] transition-all cursor-pointer"
                     style={{
-                      borderColor: active ? 'var(--color-gold)' : 'var(--hairline)',
-                      backgroundColor: active ? 'var(--color-pc935)' : 'transparent',
-                      color: active ? '#F5EBDD' : 'var(--text-muted)',
+                      borderColor: active ? '#EFA15F' : 'var(--hairline)',
+                      backgroundColor: active ? '#191919' : 'transparent',
+                      color: active ? '#F5EFE5' : 'var(--text-muted)',
                     }}
                   >
                     {cat}
@@ -501,15 +449,18 @@ export const OperationsAndArsenal: React.FC<OperationsAndArsenalProps> = ({
             </div>
           </div>
 
-          {/* 3-Column Desktop / 2-Column Tablet Grid of 3:4 Dual-Visual Cards */}
-          <div data-scroll-group className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-7">
-            {filteredSkills.map((skill) => (
-              <SkillArsenalCard
+          {/* Open Asymmetric Exhibition Composition (Zero Rectangular Cards) */}
+          <div
+            data-scroll-group
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-y-16 gap-x-10 py-6"
+          >
+            {filteredSkills.map((skill, idx) => (
+              <ExhibitionSculpture
                 key={skill.id}
                 skill={skill}
-                isSaved={!!savedIds[skill.id]}
+                index={idx}
+                mouseOffset={exhibitionMouse}
                 onSelect={() => onSelectSkill(skill.id)}
-                onToggleSave={(e) => toggleSave(skill.id, e)}
               />
             ))}
           </div>

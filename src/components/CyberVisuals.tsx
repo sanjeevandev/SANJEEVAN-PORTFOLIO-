@@ -1,5 +1,5 @@
 import React from 'react';
-import { TechBrandMark } from './TechBrandMarks';
+import { TechSculpture } from './TechBrandMarks';
 
 interface OperationVisualProps {
   variant: 'attacktrace' | 'aegis' | 'hepna' | 'spot' | 'chat' | 'ailab';
@@ -64,12 +64,13 @@ export const OperationVisual: React.FC<OperationVisualProps> = ({
 interface ArsenalVisualProps {
   skillId: string;
   skillName: string;
+  sizeClass?: string;
 }
 
-export const ArsenalVisual: React.FC<ArsenalVisualProps> = ({ skillId, skillName }) => {
-  return (
-    <div className="relative w-full h-full overflow-hidden bg-[#241F21]">
-      <TechBrandMark skillId={skillId} skillName={skillName} />
-    </div>
-  );
+export const ArsenalVisual: React.FC<ArsenalVisualProps> = ({
+  skillId,
+  skillName,
+  sizeClass,
+}) => {
+  return <TechSculpture skillId={skillId} skillName={skillName} sizeClass={sizeClass} />;
 };

@@ -1,8 +1,8 @@
-import { Suspense, useMemo, useRef, useState } from 'react';
+import { Suspense, useRef, useState } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { Html, OrbitControls, Stars } from '@react-three/drei';
 import * as THREE from 'three';
-import { ArrowLeft, ArrowUpRight, Crosshair, LockKeyhole, RotateCcw, ShieldCheck, Sparkles, Terminal, Trophy, X } from 'lucide-react';
+import { ArrowUpRight, Crosshair, LockKeyhole, ShieldCheck, Sparkles, Trophy, X } from 'lucide-react';
 
 type Mission = {
   id: string;
@@ -92,7 +92,7 @@ function TerminalStation({ position, label, number, locked, onClick }: {
   );
 }
 
-function OperationsRoom({ onMission, completed }: { onMission: (id: string) => void; completed: string[] }) {
+function OperationsRoom({ onMission }: { onMission: (id: string) => void }) {
   return (
     <>
       <color attach="background" args={['#171416']} />
@@ -124,7 +124,7 @@ export function CyberVerse() {
   const [completed, setCompleted] = useState<string[]>([]);
   const [xp, setXp] = useState(0);
   const [showBrief, setShowBrief] = useState(true);
-  const mission = useMemo(() => activeMission, [activeMission]);
+  const mission = activeMission;
 
   const enterMission = (id: string) => {
     const found = MISSIONS.find((item) => item.id === id);
@@ -158,7 +158,7 @@ export function CyberVerse() {
 
           <div className="relative h-[440px] sm:h-[560px] lg:h-[640px]">
             <Canvas camera={{ position: [8, 7, 10], fov: 42 }} dpr={[1, 1.5]} shadows gl={{ antialias: true, alpha: false }} onCreated={({ gl }) => { gl.setClearColor('#171416'); }}>
-              <Suspense fallback={null}><OperationsRoom onMission={enterMission} completed={completed}/></Suspense>
+              <Suspense fallback={null}><OperationsRoom onMission={enterMission}/></Suspense>
             </Canvas>
             <div className="pointer-events-none absolute left-4 top-4 rounded-xl border px-3 py-2 text-[9px] tracking-[0.16em] sm:left-6 sm:top-6" style={{ borderColor: 'rgba(198,166,107,0.35)', background: 'rgba(23,20,22,0.78)', color: '#F5EBDD' }}><span className="mr-2 inline-block h-1.5 w-1.5 rounded-full" style={{ background: '#C6A66B' }}/> WORLD ONLINE <span className="ml-2" style={{ color: '#C6A66B' }}>●</span></div>
             <div className="pointer-events-none absolute bottom-4 left-4 rounded-xl border px-3 py-2 text-[9px] tracking-[0.12em] sm:bottom-6 sm:left-6" style={{ borderColor: 'rgba(198,166,107,0.28)', background: 'rgba(23,20,22,0.78)', color: '#D8C3A5' }}>DRAG TO LOOK AROUND · CLICK A TERMINAL TO INTERACT</div>

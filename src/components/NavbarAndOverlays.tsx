@@ -81,9 +81,9 @@ export const NavbarAndOverlays: React.FC<NavbarAndOverlaysProps> = ({
       {
         id: 'act-world',
         kind: 'ACTION' as const,
-        kicker: 'OPEN-WORLD // 3D PORTFOLIO',
-        title: 'Enter Sanjeevan World',
-        meta: 'Explore Sanjeevan’s 3D world, studio, projects & garden',
+        kicker: 'OPEN-WORLD // SKATEBOARDING GAME',
+        title: 'Play Sanjeevan City',
+        meta: '6-district open-world skateboarding game with tricks & challenges',
         targetSection: 'world',
       },
       {
@@ -300,11 +300,11 @@ export const NavbarAndOverlays: React.FC<NavbarAndOverlaysProps> = ({
             <button
               type="button"
               onClick={onEnterWorld}
-              aria-label="Enter Sanjeevan World"
+              aria-label="Play Sanjeevan City Skateboarding Game"
               className="text-[10px] font-semibold uppercase tracking-[0.22em] border-b border-transparent pb-0.5 transition-colors hover:border-[#C6A66B] cursor-pointer"
               style={{ color: 'var(--color-gold)' }}
             >
-              World
+              Skate City
             </button>
 
             <button

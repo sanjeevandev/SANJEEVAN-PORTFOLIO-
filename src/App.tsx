@@ -9,7 +9,7 @@ import { JourneyAndTerminal } from './components/JourneyAndTerminal';
 import { DossierContactAssistant } from './components/DossierContactAssistant';
 import { PortfolioDashboard } from './components/PortfolioDashboard';
 
-const SanjeevanWorld = lazy(() => import('./components/SanjeevanWorld'));
+const SanjeevanCity = lazy(() => import('./components/SanjeevanCity'));
 
 const SECTION_IDS = [
   'hero',
@@ -75,7 +75,7 @@ export function App() {
             </div>
           }
         >
-          <SanjeevanWorld onExit={() => setViewMode('portfolio')} />
+          <SanjeevanCity onExit={() => setViewMode('portfolio')} />
         </Suspense>
       ) : viewMode === 'dashboard' ? (
         <PortfolioDashboard

@@ -164,7 +164,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onNavigate, onEnterWor
                 className="inline-flex items-center gap-2.5 rounded-full border border-[#C6A66B] bg-[#241F21]/80 px-6 py-3.5 text-[11px] font-semibold uppercase tracking-[0.22em] text-[#F5EBDD] backdrop-blur-md transition-colors hover:bg-[#C6A66B] hover:text-[#241F21] cursor-pointer"
               >
                 <Box className="h-3.5 w-3.5" />
-                <span>Enter Sanjeevan World</span>
+                <span>Play Sanjeevan City</span>
               </motion.button>
 
               <motion.button

@@ -402,7 +402,7 @@ export const OperationsAndArsenal: React.FC<OperationsAndArsenalProps> = ({
                 <div
                   key={cert.id}
                   data-scroll-item
-                  className="glass-card rounded-[24px] p-6 sm:p-7 flex flex-col justify-between transition-all duration-300"
+                  className="glass-card rounded-[24px] p-6 sm:p-7 flex flex-col justify-between transition-colors duration-300"
                   style={{
                     borderColor: isExpanded ? 'var(--color-gold)' : 'var(--hairline)',
                   }}

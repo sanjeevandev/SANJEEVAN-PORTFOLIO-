@@ -77,7 +77,7 @@ export const DossierContactAssistant: React.FC<{ onNavigate: (id: string) => voi
             <div
               key={kpi.label}
               data-scroll-item
-              className="glass-card rounded-[24px] p-6 sm:p-7 transition-transform duration-300 hover:-translate-y-1"
+              className="glass-card rounded-[24px] p-6 sm:p-7"
             >
               <span className="type-micro" style={{ color: 'var(--color-gold)' }}>
                 {kpi.label}

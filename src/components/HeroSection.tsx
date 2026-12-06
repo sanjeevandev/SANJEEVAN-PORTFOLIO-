@@ -196,7 +196,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onNavigate, onEnterCyb
           <div className="lg:col-span-6 flex flex-col items-center gap-4">
             <div
               data-hero-portrait
-              className={`group relative w-full max-w-[300px] sm:max-w-[340px] lg:max-w-[400px] mx-auto overflow-hidden rounded-[22px] border-2 bg-[#241F21] shadow-2xl transition-all duration-500 ${
+              className={`group relative w-full max-w-[300px] sm:max-w-[340px] lg:max-w-[400px] mx-auto overflow-hidden rounded-[22px] border-2 bg-[#241F21] shadow-2xl ${
                 photo.aspect === '1:1'
                   ? 'aspect-square'
                   : photo.aspect === '3:4'

@@ -29,7 +29,7 @@ export function App() {
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [selectedSkillId, setSelectedSkillId] = useState<string | null>(null);
 
-  useCinematicScroll(viewMode === 'portfolio');
+  const { scrollToSection } = useCinematicScroll(viewMode === 'portfolio');
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -57,10 +57,7 @@ export function App() {
   }, [viewMode]);
 
   const handleNavigate = (id: string) => {
-    const el = document.getElementById(id);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
+    scrollToSection(id);
   };
 
   return (

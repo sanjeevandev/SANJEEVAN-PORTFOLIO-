@@ -9,7 +9,7 @@ import { JourneyAndTerminal } from './components/JourneyAndTerminal';
 import { DossierContactAssistant } from './components/DossierContactAssistant';
 import { PortfolioDashboard } from './components/PortfolioDashboard';
 
-const CyberVerseGame = lazy(() => import('./components/CyberVerseGame'));
+const SanjeevanWorld = lazy(() => import('./components/SanjeevanWorld'));
 
 const SECTION_IDS = [
   'hero',
@@ -24,7 +24,7 @@ const SECTION_IDS = [
 
 export function App() {
   const [theme, setTheme] = useState<'dark' | 'light'>('light');
-  const [viewMode, setViewMode] = useState<'portfolio' | 'dashboard' | 'cyberverse'>('portfolio');
+  const [viewMode, setViewMode] = useState<'portfolio' | 'dashboard' | 'world'>('portfolio');
   const [activeSection, setActiveSection] = useState<string>('operations');
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [selectedSkillId, setSelectedSkillId] = useState<string | null>(null);
@@ -62,7 +62,7 @@ export function App() {
 
   return (
     <PortfolioProvider>
-      {viewMode === 'cyberverse' ? (
+      {viewMode === 'world' ? (
         <Suspense
           fallback={
             <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#191919] text-[#F5EFE5]">
@@ -75,7 +75,7 @@ export function App() {
             </div>
           }
         >
-          <CyberVerseGame onExit={() => setViewMode('portfolio')} />
+          <SanjeevanWorld onExit={() => setViewMode('portfolio')} />
         </Suspense>
       ) : viewMode === 'dashboard' ? (
         <PortfolioDashboard
@@ -99,13 +99,13 @@ export function App() {
               setSelectedSkillId(id);
             }}
             onOpenDashboard={() => setViewMode('dashboard')}
-            onEnterCyberVerse={() => setViewMode('cyberverse')}
+            onEnterWorld={() => setViewMode('world')}
           />
 
           <main>
             <HeroSection
               onNavigate={handleNavigate}
-              onEnterCyberVerse={() => setViewMode('cyberverse')}
+              onEnterWorld={() => setViewMode('world')}
             />
             <AboutSection />
             <OperationsAndArsenal

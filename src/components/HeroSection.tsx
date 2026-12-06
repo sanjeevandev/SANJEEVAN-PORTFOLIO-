@@ -6,10 +6,10 @@ import customBackdrop from '../assets/custom-backdrop.jpg';
 
 interface HeroSectionProps {
   onNavigate: (id: string) => void;
-  onEnterCyberVerse: () => void;
+  onEnterWorld: () => void;
 }
 
-export const HeroSection: React.FC<HeroSectionProps> = ({ onNavigate, onEnterCyberVerse }) => {
+export const HeroSection: React.FC<HeroSectionProps> = ({ onNavigate, onEnterWorld }) => {
   const { profile, photo } = usePortfolio();
 
   return (
@@ -160,11 +160,11 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onNavigate, onEnterCyb
                 type="button"
                 whileHover={{ scale: 1.03 }}
                 whileTap={{ scale: 0.97 }}
-                onClick={onEnterCyberVerse}
+                onClick={onEnterWorld}
                 className="inline-flex items-center gap-2.5 rounded-full border border-[#C6A66B] bg-[#241F21]/80 px-6 py-3.5 text-[11px] font-semibold uppercase tracking-[0.22em] text-[#F5EBDD] backdrop-blur-md transition-colors hover:bg-[#C6A66B] hover:text-[#241F21] cursor-pointer"
               >
                 <Box className="h-3.5 w-3.5" />
-                <span>Enter CyberVerse</span>
+                <span>Enter Sanjeevan World</span>
               </motion.button>
 
               <motion.button

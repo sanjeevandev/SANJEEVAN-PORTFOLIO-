@@ -16,7 +16,7 @@ interface NavbarAndOverlaysProps {
   onSelectProject: (id: string) => void;
   onSelectSkill: (id: string) => void;
   onOpenDashboard: () => void;
-  onEnterCyberVerse: () => void;
+  onEnterWorld: () => void;
 }
 
 interface SearchResultItem {
@@ -36,7 +36,7 @@ export const NavbarAndOverlays: React.FC<NavbarAndOverlaysProps> = ({
   onSelectProject,
   onSelectSkill,
   onOpenDashboard,
-  onEnterCyberVerse,
+  onEnterWorld,
 }) => {
   const { profile, projects, credentials, skills } = usePortfolio();
   const [scrolled, setScrolled] = useState(false);
@@ -79,12 +79,12 @@ export const NavbarAndOverlays: React.FC<NavbarAndOverlaysProps> = ({
 
     const actionMatches: SearchResultItem[] = [
       {
-        id: 'act-cyberverse',
+        id: 'act-world',
         kind: 'ACTION' as const,
-        kicker: '3D EXPERIENCE // FACILITY',
-        title: 'Enter CyberVerse 3D Game',
-        meta: 'Explore 5-room cybersecurity facility & play 3 missions',
-        targetSection: 'cyberverse',
+        kicker: 'OPEN-WORLD // 3D PORTFOLIO',
+        title: 'Enter Sanjeevan World',
+        meta: 'Explore Sanjeevan’s 3D world, studio, projects & garden',
+        targetSection: 'world',
       },
       {
         id: 'act-dashboard',
@@ -161,8 +161,8 @@ export const NavbarAndOverlays: React.FC<NavbarAndOverlaysProps> = ({
 
   const activateResult = (res: SearchResultItem) => {
     setSearchOpen(false);
-    if (res.id === 'act-cyberverse') {
-      onEnterCyberVerse();
+    if (res.id === 'act-world') {
+      onEnterWorld();
     } else if (res.id === 'act-dashboard') {
       onOpenDashboard();
     } else if (res.id === 'act-theme') {
@@ -299,12 +299,12 @@ export const NavbarAndOverlays: React.FC<NavbarAndOverlaysProps> = ({
           <div className="flex items-center gap-3 sm:gap-4">
             <button
               type="button"
-              onClick={onEnterCyberVerse}
-              aria-label="Enter CyberVerse 3D Facility"
+              onClick={onEnterWorld}
+              aria-label="Enter Sanjeevan World"
               className="text-[10px] font-semibold uppercase tracking-[0.22em] border-b border-transparent pb-0.5 transition-colors hover:border-[#C6A66B] cursor-pointer"
               style={{ color: 'var(--color-gold)' }}
             >
-              CyberVerse
+              World
             </button>
 
             <button

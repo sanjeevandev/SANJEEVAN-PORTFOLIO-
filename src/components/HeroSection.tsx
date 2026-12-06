@@ -106,7 +106,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onNavigate, onEnterCyb
       >
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
           {/* Left: Editorial Typography & CTAs */}
-          <div className="lg:col-span-7">
+          <div className="lg:col-span-6">
             <div data-hero-line className="flex flex-wrap items-center gap-3 mb-5">
               <span
                 className="inline-block h-2 w-2 rounded-full"
@@ -192,11 +192,11 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onNavigate, onEnterCyb
             </div>
           </div>
 
-          {/* Right: Editorial Portrait Frame + Luxury Dossier Box */}
-          <div className="lg:col-span-5 flex flex-col gap-4">
+          {/* Right: Editorial Portrait Frame + Compact Luxury Dossier Box */}
+          <div className="lg:col-span-6 flex flex-col items-center gap-4">
             <div
               data-hero-portrait
-              className={`group relative w-full max-w-[220px] sm:max-w-[250px] lg:max-w-[260px] mx-auto lg:ml-auto overflow-hidden rounded-[22px] border-2 bg-[#241F21] shadow-2xl transition-all duration-500 ${
+              className={`group relative w-full max-w-[300px] sm:max-w-[340px] lg:max-w-[400px] mx-auto overflow-hidden rounded-[22px] border-2 bg-[#241F21] shadow-2xl transition-all duration-500 ${
                 photo.aspect === '1:1'
                   ? 'aspect-square'
                   : photo.aspect === '3:4'
@@ -226,16 +226,16 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onNavigate, onEnterCyb
               />
             </div>
 
-            {/* Editorial Luxury Dossier Box */}
+            {/* Compact Editorial Luxury Dossier Box */}
             <div
               data-hero-card
-              className="rounded-[24px] border border-[#D8C3A5]/25 bg-[#1B1719]/80 p-6 backdrop-blur-2xl shadow-2xl"
+              className="w-full max-w-[540px] mx-auto rounded-[20px] border border-[#D8C3A5]/25 bg-[#1B1719]/82 px-5 py-4 backdrop-blur-2xl shadow-2xl"
               style={{
                 boxShadow:
                   'inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 -1px 0 rgba(198, 166, 107, 0.18), var(--shadow-luxury)',
               }}
             >
-              <div className="flex items-center justify-between border-b border-[#D8C3A5]/15 pb-3.5 mb-4">
+              <div className="flex items-center justify-between border-b border-[#D8C3A5]/15 pb-2.5 mb-2.5">
                 <span className="type-micro" style={{ color: 'var(--color-gold)' }}>
                   PORTFOLIO DOSSIER // 2026–2030
                 </span>
@@ -249,18 +249,18 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onNavigate, onEnterCyb
                 </button>
               </div>
 
-              <div className="font-serif-editorial text-2xl font-medium text-[#FFFFFF] mb-4">
+              <div className="font-serif-editorial text-xl sm:text-2xl font-medium text-[#FFFFFF] mb-2.5">
                 {profile.name}
               </div>
 
-              <div className="space-y-3 text-xs">
-                <div className="flex items-baseline justify-between gap-4 border-b border-[#D8C3A5]/12 pb-2.5">
+              <div className="space-y-2 text-xs">
+                <div className="flex items-baseline justify-between gap-4 border-b border-[#D8C3A5]/12 pb-2">
                   <span className="type-micro text-[#D8C3A5]/65">Institute</span>
                   <span className="text-right text-[#F5EBDD]/90">
                     Karunya Institute of Technology and Sciences
                   </span>
                 </div>
-                <div className="flex items-baseline justify-between gap-4 border-b border-[#D8C3A5]/12 pb-2.5">
+                <div className="flex items-baseline justify-between gap-4 border-b border-[#D8C3A5]/12 pb-2">
                   <span className="type-micro text-[#D8C3A5]/65">Focus</span>
                   <span className="text-right text-[#F5EBDD]/90">
                     Security Systems · Software · Local AI

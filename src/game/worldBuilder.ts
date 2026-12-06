@@ -10,6 +10,7 @@ import type {
   BoardPreset,
   OutfitPreset,
   RampSurface,
+  ReplayFrame,
   SkateboardPhysicsState,
 } from './types';
 
@@ -147,6 +148,7 @@ export interface WorldHandles {
   collectibleMeshes: Map<string, THREE.Mesh>;
   landmarkRings: THREE.Mesh[];
   checkpointMeshes: THREE.Mesh[];
+  setWetness: (wet: boolean) => void;
   dispose: () => void;
 }
 
@@ -409,6 +411,12 @@ export function buildCityWorld(
     collectibleMeshes,
     landmarkRings,
     checkpointMeshes,
+    setWetness: (wet: boolean) => {
+      materials.asphalt.roughness = wet ? 0.28 : 0.9;
+      materials.asphalt.metalness = wet ? 0.35 : 0.02;
+      materials.concrete.roughness = wet ? 0.38 : 0.85;
+      materials.ivory.roughness = wet ? 0.35 : 0.78;
+    },
     dispose: () => {
       disposables.forEach((d) => d.dispose());
     },
@@ -434,10 +442,14 @@ export interface SkaterRig {
   torso: THREE.Mesh;
   leftLeg: THREE.Group;
   rightLeg: THREE.Group;
+  leftShin: THREE.Group;
+  rightShin: THREE.Group;
   leftArm: THREE.Group;
   rightArm: THREE.Group;
+  leftForearm: THREE.Group;
+  rightForearm: THREE.Group;
   applyCustomization: (board: BoardPreset, outfit: OutfitPreset) => void;
-  updateAnimation: (state: SkateboardPhysicsState, dt: number, elapsed: number) => void;
+  updateAnimation: (state: SkateboardPhysicsState | ReplayFrame, dt: number, elapsed: number) => void;
 }
 
 export function createSkaterRig(
@@ -508,36 +520,55 @@ export function createSkaterRig(
   brim.position.set(0, 0.03, -0.14); // Backwards cap
   head.add(brim);
 
-  // Legs
+  // Two-Segment Articulated Legs (Thigh + Knee/Shin + Shoe)
   const makeLeg = (zPos: number) => {
     const leg = new THREE.Group();
     leg.position.set(0, 0.68, zPos);
-    const thigh = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.58, 0.14), pantsMat);
-    thigh.position.y = -0.29;
+    const thigh = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.31, 0.14), pantsMat);
+    thigh.position.y = -0.155;
     thigh.castShadow = true;
     leg.add(thigh);
-    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.1, 0.24), shoeMat);
-    shoe.position.set(0.03, -0.62, 0);
-    leg.add(shoe);
-    bodyGroup.add(leg);
-    return leg;
-  };
-  const leftLeg = makeLeg(-0.18);
-  const rightLeg = makeLeg(0.18);
 
-  // Arms
+    const shin = new THREE.Group();
+    shin.position.set(0, -0.31, 0);
+    const calf = new THREE.Mesh(new THREE.BoxGeometry(0.125, 0.3, 0.125), pantsMat);
+    calf.position.y = -0.15;
+    calf.castShadow = true;
+    shin.add(calf);
+
+    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.095, 0.24), shoeMat);
+    shoe.position.set(0.03, -0.33, 0);
+    shin.add(shoe);
+
+    leg.add(shin);
+    bodyGroup.add(leg);
+    return { leg, shin };
+  };
+  const { leg: leftLeg, shin: leftShin } = makeLeg(-0.18);
+  const { leg: rightLeg, shin: rightShin } = makeLeg(0.18);
+
+  // Two-Segment Articulated Arms (Upper Arm + Elbow/Forearm)
   const makeArm = (xPos: number) => {
     const arm = new THREE.Group();
     arm.position.set(xPos, 0.22, 0);
-    const limb = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.48, 0.11), hoodieMat);
-    limb.position.y = -0.22;
-    limb.castShadow = true;
-    arm.add(limb);
+    const upper = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.25, 0.105), hoodieMat);
+    upper.position.y = -0.125;
+    upper.castShadow = true;
+    arm.add(upper);
+
+    const forearm = new THREE.Group();
+    forearm.position.set(0, -0.25, 0);
+    const lower = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.23, 0.095), hoodieMat);
+    lower.position.y = -0.115;
+    lower.castShadow = true;
+    forearm.add(lower);
+    arm.add(forearm);
+
     torso.add(arm);
-    return arm;
+    return { arm, forearm };
   };
-  const leftArm = makeArm(-0.25);
-  const rightArm = makeArm(0.25);
+  const { arm: leftArm, forearm: leftForearm } = makeArm(-0.25);
+  const { arm: rightArm, forearm: rightForearm } = makeArm(0.25);
 
   return {
     root,
@@ -555,8 +586,12 @@ export function createSkaterRig(
     torso,
     leftLeg,
     rightLeg,
+    leftShin,
+    rightShin,
     leftArm,
     rightArm,
+    leftForearm,
+    rightForearm,
     applyCustomization(b, o) {
       deckMat.color.set(b.deckColor);
       stripeMat.color.set(b.stripeColor);
@@ -574,12 +609,10 @@ export function createSkaterRig(
       root.rotation.x = state.pitch;
       root.rotation.z = state.roll;
 
-      // Spin wheels proportional to speed
       for (const w of wheels) {
         w.rotation.x += state.speed * dt * 5.0;
       }
 
-      // Deck flip / manual pitch
       if (state.airFlipTimer > 0 && state.airFlipDuration > 0) {
         const progress = 1 - state.airFlipTimer / state.airFlipDuration;
         boardGroup.rotation.z = state.airFlipRoll * progress;
@@ -590,55 +623,84 @@ export function createSkaterRig(
       }
       boardGroup.rotation.x = state.manualPitch;
 
-      // Reset body transforms smoothly
-      bodyGroup.rotation.set(0, Math.PI * 0.42, 0); // Sideways skate stance!
-      bodyGroup.position.y = 0.16;
-      leftLeg.rotation.set(0, 0, 0);
-      rightLeg.rotation.set(0, 0, 0);
+      const squash = Math.max(state.impactCompression * 0.24, state.crouchPreload * 0.22);
+      bodyGroup.rotation.set(0, Math.PI * 0.42, 0);
+      bodyGroup.position.y = 0.16 - squash;
+      leftLeg.rotation.set(-squash * 1.8, 0, 0);
+      rightLeg.rotation.set(-squash * 1.8, 0, 0);
+      leftShin.rotation.set(squash * 3.1, 0, 0);
+      rightShin.rotation.set(squash * 3.1, 0, 0);
+      leftArm.rotation.set(0, 0, 0);
+      rightArm.rotation.set(0, 0, 0);
+      leftForearm.rotation.set(-0.35, 0, 0);
+      rightForearm.rotation.set(-0.35, 0, 0);
+      torso.rotation.set(0, 0, 0);
 
       if (state.actionState === 'falling') {
-        bodyGroup.rotation.set(elapsed * 5, 0, elapsed * 4);
+        bodyGroup.rotation.set(elapsed * 5.5, 0, elapsed * 4.5);
         bodyGroup.position.y = 0.35;
-        leftArm.rotation.z = 1.2;
-        rightArm.rotation.z = -1.2;
+        leftArm.rotation.z = 1.25;
+        rightArm.rotation.z = -1.25;
       } else if (state.actionState === 'recovering') {
         bodyGroup.position.y = 0.05;
-        torso.rotation.x = 0.4;
+        torso.rotation.x = 0.42;
+      } else if (state.actionState === 'celebrating') {
+        leftArm.rotation.z = -2.4;
+        rightArm.rotation.z = 2.4;
+        torso.rotation.x = -0.1;
+      } else if (state.actionState === 'crouching') {
+        bodyGroup.position.y = 0.03;
+        torso.rotation.x = 0.36;
+        leftLeg.rotation.x = -0.65;
+        rightLeg.rotation.x = -0.65;
+        leftShin.rotation.x = 1.15;
+        rightShin.rotation.x = 1.15;
+        leftArm.rotation.z = -0.45;
+        rightArm.rotation.z = 0.45;
       } else if (state.actionState === 'pushing') {
-        const kick = Math.sin(state.pushTimer) * 0.65;
+        const kick = Math.sin(state.pushTimer) * 0.72;
         rightLeg.rotation.x = kick;
-        leftLeg.rotation.x = -0.25;
-        torso.rotation.x = 0.22;
-        leftArm.rotation.x = -kick * 0.6;
-        rightArm.rotation.x = kick * 0.6;
+        rightShin.rotation.x = Math.max(0, -kick * 0.8);
+        leftLeg.rotation.x = -0.35;
+        leftShin.rotation.x = 0.55;
+        torso.rotation.x = 0.24;
+        leftArm.rotation.x = -kick * 0.65;
+        rightArm.rotation.x = kick * 0.65;
       } else if (state.actionState === 'grinding') {
         bodyGroup.position.y = 0.06;
         torso.rotation.x = 0.25;
-        leftLeg.rotation.x = -0.35;
-        rightLeg.rotation.x = 0.35;
-        leftArm.rotation.z = -0.85 - state.grindBalance * 0.45;
-        rightArm.rotation.z = 0.85 - state.grindBalance * 0.45;
-      } else if (state.actionState === 'ollie' || state.actionState === 'air_trick') {
-        bodyGroup.position.y = 0.24;
         leftLeg.rotation.x = -0.45;
-        rightLeg.rotation.x = 0.45;
-        leftArm.rotation.z = -0.75;
-        rightArm.rotation.z = 0.75;
-        torso.rotation.x = 0.18;
+        rightLeg.rotation.x = 0.25;
+        leftShin.rotation.x = 0.65;
+        rightShin.rotation.x = 0.35;
+        leftArm.rotation.z = -0.95 - state.grindBalance * 0.45;
+        rightArm.rotation.z = 0.95 - state.grindBalance * 0.45;
+      } else if (state.actionState === 'ollie' || state.actionState === 'air_trick') {
+        const flickPhase =
+          state.airFlipTimer > 0 && state.airFlipDuration > 0
+            ? Math.sin((1 - state.airFlipTimer / state.airFlipDuration) * Math.PI)
+            : 0;
+        bodyGroup.position.y = 0.25;
+        leftLeg.rotation.x = -0.6 - flickPhase * 0.45;
+        rightLeg.rotation.x = 0.35;
+        leftShin.rotation.x = 0.95;
+        rightShin.rotation.x = 0.65;
+        leftArm.rotation.z = -0.85;
+        rightArm.rotation.z = 0.85;
+        torso.rotation.x = 0.2;
       } else if (state.actionState === 'manual') {
         bodyGroup.position.y = 0.12;
-        torso.rotation.x = -0.1 + state.manualBalance * 0.2;
-        leftArm.rotation.z = -0.65;
-        rightArm.rotation.z = 0.65;
+        torso.rotation.x = -0.12 + state.manualBalance * 0.22;
+        leftLeg.rotation.x = -0.35;
+        leftShin.rotation.x = 0.55;
+        leftArm.rotation.z = -0.7;
+        rightArm.rotation.z = 0.7;
       } else {
-        // Idle / Riding
-        const speedNorm = Math.min(1, Math.abs(state.speed) / 20);
-        bodyGroup.position.y = 0.16 - speedNorm * 0.07;
-        torso.rotation.x = 0.08 + speedNorm * 0.18;
-        leftArm.rotation.z = -0.22 - speedNorm * 0.25;
-        rightArm.rotation.z = 0.22 + speedNorm * 0.25;
-        leftArm.rotation.x = 0;
-        rightArm.rotation.x = 0;
+        const speedNorm = Math.min(1, Math.abs(state.speed) / 22);
+        bodyGroup.position.y = 0.16 - squash - speedNorm * 0.06;
+        torso.rotation.x = 0.08 + speedNorm * 0.2;
+        leftArm.rotation.z = -0.22 - speedNorm * 0.28;
+        rightArm.rotation.z = 0.22 + speedNorm * 0.28;
       }
     },
   };

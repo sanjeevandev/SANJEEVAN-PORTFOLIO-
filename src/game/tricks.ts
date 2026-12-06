@@ -1,4 +1,4 @@
-import type { ActiveTrick } from './types';
+import type { ActiveTrick, LandingQuality, ReplayFrame, SkateboardPhysicsState } from './types';
 
 export interface TrickSnapshot {
   totalScore: number;
@@ -26,7 +26,6 @@ export class ComboEngine {
   private lastTrickName = '';
 
   addTrick(trick: ActiveTrick): void {
-    // Prevent spamming identical continuous trick name (e.g. holding manual)
     if (
       (trick.category === 'manual' || trick.category === 'grind') &&
       this.lastTrickName === trick.name &&
@@ -37,7 +36,7 @@ export class ComboEngine {
     }
 
     this.activeTricks.push(trick);
-    if (this.activeTricks.length > 8) {
+    if (this.activeTricks.length > 9) {
       this.activeTricks.shift();
     }
     this.comboPoints += trick.basePoints;
@@ -56,19 +55,21 @@ export class ComboEngine {
     }
   }
 
-  bankCombo(): { banked: number; multiplier: number } {
+  bankCombo(quality: LandingQuality = 'clean'): { banked: number; multiplier: number } {
     if (this.multiplier === 0 || this.comboPoints === 0) {
       return { banked: 0, multiplier: 0 };
     }
     const mult = this.multiplier;
-    const banked = Math.round(this.comboPoints * mult);
+    const qualityMult = quality === 'clean' ? 1.25 : 0.75;
+    const banked = Math.round(this.comboPoints * mult * qualityMult);
     this.totalScore += banked;
     this.totalTricksLanded += mult;
     if (banked > this.bestCombo) {
       this.bestCombo = banked;
     }
+    const tag = quality === 'clean' ? 'CLEAN +25%' : 'SKETCHY';
     this.statusBanner = {
-      text: `LANDED +${banked.toLocaleString()} (${mult}×)`,
+      text: `${tag} · +${banked.toLocaleString()} (${mult}×)`,
       kind: 'land',
       id: this.bannerCounter++,
     };
@@ -113,5 +114,40 @@ export class ComboEngine {
       totalGrinds: this.totalGrinds,
       totalTricksLanded: this.totalTricksLanded,
     };
+  }
+}
+
+export class ReplayBuffer {
+  private frames: ReplayFrame[] = [];
+  private maxFrames = 420; // ~7 seconds at 60fps
+
+  push(st: SkateboardPhysicsState): void {
+    this.frames.push({
+      x: st.x,
+      y: st.y,
+      z: st.z,
+      yaw: st.yaw,
+      pitch: st.pitch,
+      roll: st.roll,
+      speed: st.speed,
+      airFlipRoll: st.airFlipRoll,
+      airFlipYaw: st.airFlipYaw,
+      airFlipTimer: st.airFlipTimer,
+      airFlipDuration: st.airFlipDuration,
+      manualPitch: st.manualPitch,
+      grindBalance: st.grindBalance,
+      manualBalance: st.manualBalance,
+      impactCompression: st.impactCompression,
+      crouchPreload: st.crouchPreload,
+      pushTimer: st.pushTimer,
+      actionState: st.actionState,
+    });
+    if (this.frames.length > this.maxFrames) {
+      this.frames.shift();
+    }
+  }
+
+  getFrames(): ReplayFrame[] {
+    return [...this.frames];
   }
 }

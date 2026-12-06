@@ -1,8 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import {
   Award,
+  CloudRain,
   Compass,
+  Film,
   Gamepad2,
   Map as MapIcon,
   Pause,
@@ -10,41 +15,54 @@ import {
   Settings,
   Sliders,
   Sparkles,
+  Sun,
   Trophy,
+  Volume2,
+  VolumeX,
   X,
   Zap,
 } from 'lucide-react';
+import { SkateAudioEngine } from '../game/audio';
 import {
   BOARD_PRESETS,
   CITY_CHALLENGES,
   COLLECTIBLES,
   DEFAULT_KEY_BINDINGS,
   DISTRICTS,
+  ESCAPE_ROUTE_CHECKPOINTS,
   OUTFIT_PRESETS,
   PORTFOLIO_LANDMARKS,
   SKATE_SPOTS,
 } from '../game/cityData';
 import {
+  clonePhysicsState,
   createInitialPhysicsState,
+  FIXED_DT,
+  interpolatePhysicsState,
   sampleGround,
   stepSkateboardPhysics,
 } from '../game/physics';
-import { ComboEngine, type TrickSnapshot } from '../game/tricks';
+import { ComboEngine, ReplayBuffer, type TrickSnapshot } from '../game/tricks';
 import type {
   BoardPreset,
   DistrictId,
   GameInputState,
+  GameMode,
+  GraphicsQuality,
   KeyBindings,
   OutfitPreset,
   PortfolioLandmark,
+  TimeOfDay,
+  WeatherMode,
 } from '../game/types';
+import { applyAtmosphere, SkateVFXSystem } from '../game/vfx';
 import { buildCityWorld, createSkaterRig } from '../game/worldBuilder';
 
 interface SanjeevanCityProps {
   onExit: () => void;
 }
 
-const SAVE_KEY = 'sanjeevan-city-save-v1';
+const SAVE_KEY = 'sanjeevan-city-save-v2';
 
 interface SavedProgress {
   xp: number;
@@ -56,7 +74,8 @@ interface SavedProgress {
   boardId: string;
   outfitId: string;
   bindings: KeyBindings;
-  highQuality: boolean;
+  quality: GraphicsQuality;
+  muted: boolean;
 }
 
 function loadSave(): SavedProgress {
@@ -74,7 +93,10 @@ function loadSave(): SavedProgress {
         boardId: parsed.boardId || BOARD_PRESETS[0].id,
         outfitId: parsed.outfitId || OUTFIT_PRESETS[0].id,
         bindings: { ...DEFAULT_KEY_BINDINGS, ...(parsed.bindings || {}) },
-        highQuality: parsed.highQuality !== false,
+        quality: (['low', 'medium', 'high', 'ultra'].includes(parsed.quality)
+          ? parsed.quality
+          : 'high') as GraphicsQuality,
+        muted: Boolean(parsed.muted),
       };
     }
   } catch {
@@ -90,7 +112,8 @@ function loadSave(): SavedProgress {
     boardId: BOARD_PRESETS[0].id,
     outfitId: OUTFIT_PRESETS[0].id,
     bindings: DEFAULT_KEY_BINDINGS,
-    highQuality: true,
+    quality: 'high',
+    muted: false,
   };
 }
 
@@ -102,13 +125,30 @@ function prettyKey(code: string): string {
     .replace('Arrow', '');
 }
 
+const GAME_MODE_LABELS: Record<GameMode, string> = {
+  free_roam: 'Free Roam',
+  stunt: 'Stunt Challenge',
+  escape: 'Escape Route',
+  spots: 'Skate Spots',
+  combo: 'Combo Challenge',
+};
+
 const SanjeevanCity: React.FC<SanjeevanCityProps> = ({ onExit }) => {
   const mountRef = useRef<HTMLDivElement>(null);
   const initialSave = useMemo<SavedProgress>(() => loadSave(), []);
 
   const [webglError, setWebglError] = useState(false);
-  const [highQuality, setHighQuality] = useState(initialSave.highQuality);
-  const [modal, setModal] = useState<'none' | 'pause' | 'garage' | 'map' | 'controls' | 'challenges'>('none');
+  const [quality, setQuality] = useState<GraphicsQuality>(initialSave.quality);
+  const [adaptiveQuality, setAdaptiveQuality] = useState(true);
+  const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>('golden');
+  const [weather, setWeather] = useState<WeatherMode>('clear');
+  const [gameMode, setGameMode] = useState<GameMode>('free_roam');
+  const [muted, setMuted] = useState(initialSave.muted);
+  const [replaying, setReplaying] = useState(false);
+
+  const [modal, setModal] = useState<
+    'none' | 'pause' | 'garage' | 'map' | 'controls' | 'challenges' | 'modes'
+  >('none');
   const [activeLandmark, setActiveLandmark] = useState<PortfolioLandmark | null>(null);
   const [nearbyLandmark, setNearbyLandmark] = useState<PortfolioLandmark | null>(null);
   const [rebindingKey, setRebindingKey] = useState<keyof KeyBindings | null>(null);
@@ -118,20 +158,24 @@ const SanjeevanCity: React.FC<SanjeevanCityProps> = ({ onExit }) => {
   const [bestScore, setBestScore] = useState(initialSave.bestScore);
   const [collectedIds, setCollectedIds] = useState<string[]>(initialSave.collectedIds);
   const [discoveredSpots, setDiscoveredSpots] = useState<string[]>(initialSave.discoveredSpots);
-  const [completedChallenges, setCompletedChallenges] = useState<string[]>(initialSave.completedChallenges);
+  const [completedChallenges, setCompletedChallenges] = useState<string[]>(
+    initialSave.completedChallenges
+  );
   const [selectedBoardId, setSelectedBoardId] = useState(initialSave.boardId);
   const [selectedOutfitId, setSelectedOutfitId] = useState(initialSave.outfitId);
   const [bindings, setBindings] = useState<KeyBindings>(initialSave.bindings);
 
   const [activeChallengeId, setActiveChallengeId] = useState<string>(CITY_CHALLENGES[0].id);
-  const [timeTrialState, setTimeTrialState] = useState<{
+  const [routeTrial, setRouteTrial] = useState<{
     active: boolean;
+    kind: 'coastal' | 'escape';
     checkpointIdx: number;
     timeLeft: number;
-  }>({ active: false, checkpointIdx: 0, timeLeft: 45 });
+  }>({ active: false, kind: 'coastal', checkpointIdx: 0, timeLeft: 45 });
 
   const [hud, setHud] = useState<{
     speedKmh: number;
+    fps: number;
     districtId: DistrictId;
     districtName: string;
     x: number;
@@ -140,10 +184,12 @@ const SanjeevanCity: React.FC<SanjeevanCityProps> = ({ onExit }) => {
     grindBalance: number;
     manualing: boolean;
     manualBalance: number;
+    crouchPreload: number;
     tricks: TrickSnapshot;
     toast: string | null;
   }>({
     speedKmh: 0,
+    fps: 60,
     districtId: 'downtown',
     districtName: 'Downtown Plaza',
     x: 0,
@@ -152,6 +198,7 @@ const SanjeevanCity: React.FC<SanjeevanCityProps> = ({ onExit }) => {
     grindBalance: 0,
     manualing: false,
     manualBalance: 0,
+    crouchPreload: 0,
     tricks: {
       totalScore: 0,
       bestCombo: initialSave.bestCombo,
@@ -169,33 +216,47 @@ const SanjeevanCity: React.FC<SanjeevanCityProps> = ({ onExit }) => {
   const level = Math.floor(xp / 400) + 1;
   const xpIntoLevel = xp % 400;
 
-  // Refs for game loop access without re-rendering Three.js scene
+  // Refs for game loop
   const modalRef = useRef(modal);
-  modalRef.current = modal;
   const landmarkOpenRef = useRef(activeLandmark);
-  landmarkOpenRef.current = activeLandmark;
   const bindingsRef = useRef(bindings);
-  bindingsRef.current = bindings;
-  const boardRef = useRef<BoardPreset>(
-    BOARD_PRESETS.find((b) => b.id === selectedBoardId) || BOARD_PRESETS[0]
-  );
-  boardRef.current = BOARD_PRESETS.find((b) => b.id === selectedBoardId) || BOARD_PRESETS[0];
-  const outfitRef = useRef<OutfitPreset>(
-    OUTFIT_PRESETS.find((o) => o.id === selectedOutfitId) || OUTFIT_PRESETS[0]
-  );
-  outfitRef.current = OUTFIT_PRESETS.find((o) => o.id === selectedOutfitId) || OUTFIT_PRESETS[0];
+  const boardRef = useRef<BoardPreset>(BOARD_PRESETS[0]);
+  const outfitRef = useRef<OutfitPreset>(OUTFIT_PRESETS[0]);
+  const timeOfDayRef = useRef(timeOfDay);
+  const weatherRef = useRef(weather);
+  const adaptiveRef = useRef(adaptiveQuality);
+  const replayingRef = useRef(replaying);
+  const activeChallengeRef = useRef(activeChallengeId);
+  const routeTrialRef = useRef(routeTrial);
+
+  useEffect(() => {
+    modalRef.current = modal;
+    landmarkOpenRef.current = activeLandmark;
+    bindingsRef.current = bindings;
+    boardRef.current =
+      BOARD_PRESETS.find((b) => b.id === selectedBoardId) || BOARD_PRESETS[0];
+    outfitRef.current =
+      OUTFIT_PRESETS.find((o) => o.id === selectedOutfitId) || OUTFIT_PRESETS[0];
+    timeOfDayRef.current = timeOfDay;
+    weatherRef.current = weather;
+    adaptiveRef.current = adaptiveQuality;
+    replayingRef.current = replaying;
+    activeChallengeRef.current = activeChallengeId;
+    routeTrialRef.current = routeTrial;
+  });
 
   const collectedRef = useRef<Set<string>>(new Set(collectedIds));
   const spotsRef = useRef<Set<string>>(new Set(discoveredSpots));
   const completedChRef = useRef<Set<string>>(new Set(completedChallenges));
-  const activeChallengeRef = useRef(activeChallengeId);
-  activeChallengeRef.current = activeChallengeId;
-  const timeTrialRef = useRef(timeTrialState);
-  timeTrialRef.current = timeTrialState;
 
   const physicsRef = useRef(createInitialPhysicsState([0, 0.25, 10], Math.PI));
+  const prevPhysicsRef = useRef(clonePhysicsState(physicsRef.current));
   const comboRef = useRef(new ComboEngine());
+  const replayBufRef = useRef(new ReplayBuffer());
+  const audioRef = useRef<SkateAudioEngine | null>(null);
   const rigRef = useRef<ReturnType<typeof createSkaterRig> | null>(null);
+  const atmosphereHookRef = useRef<(() => void) | null>(null);
+
   const mobileInputRef = useRef({
     steer: 0,
     throttle: 0,
@@ -206,7 +267,7 @@ const SanjeevanCity: React.FC<SanjeevanCityProps> = ({ onExit }) => {
     manual: false,
   });
 
-  // Persist save state
+  // Save persistence
   useEffect(() => {
     try {
       const payload: SavedProgress = {
@@ -219,7 +280,8 @@ const SanjeevanCity: React.FC<SanjeevanCityProps> = ({ onExit }) => {
         boardId: selectedBoardId,
         outfitId: selectedOutfitId,
         bindings,
-        highQuality,
+        quality,
+        muted,
       };
       localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
     } catch {
@@ -228,6 +290,7 @@ const SanjeevanCity: React.FC<SanjeevanCityProps> = ({ onExit }) => {
   }, [
     xp,
     bestScore,
+    initialSave.bestCombo,
     hud.tricks.bestCombo,
     collectedIds,
     discoveredSpots,
@@ -235,13 +298,21 @@ const SanjeevanCity: React.FC<SanjeevanCityProps> = ({ onExit }) => {
     selectedBoardId,
     selectedOutfitId,
     bindings,
-    highQuality,
+    quality,
+    muted,
   ]);
 
-  // Apply customization immediately to 3D rig
   useEffect(() => {
     rigRef.current?.applyCustomization(boardRef.current, outfitRef.current);
   }, [selectedBoardId, selectedOutfitId]);
+
+  useEffect(() => {
+    audioRef.current?.setMuted(muted);
+  }, [muted]);
+
+  useEffect(() => {
+    atmosphereHookRef.current?.();
+  }, [timeOfDay, weather]);
 
   // Rebinding listener
   useEffect(() => {
@@ -257,10 +328,15 @@ const SanjeevanCity: React.FC<SanjeevanCityProps> = ({ onExit }) => {
     return () => window.removeEventListener('keydown', onKey);
   }, [rebindingKey]);
 
-  // Main Three.js + Physics Game Loop
+  // Main Three.js + 120Hz Fixed-Timestep Physics Loop
   useEffect(() => {
     const container = mountRef.current;
     if (!container) return;
+
+    const enableShadows = quality === 'high' || quality === 'ultra';
+    const enableBloom = quality === 'high' || quality === 'ultra';
+    const pixelRatioCap =
+      quality === 'low' ? 1.0 : quality === 'medium' ? 1.25 : quality === 'high' ? 1.65 : 2.0;
 
     let renderer: THREE.WebGLRenderer;
     try {
@@ -271,7 +347,7 @@ const SanjeevanCity: React.FC<SanjeevanCityProps> = ({ onExit }) => {
         return;
       }
       renderer = new THREE.WebGLRenderer({
-        antialias: highQuality,
+        antialias: quality !== 'low',
         powerPreference: 'high-performance',
       });
     } catch {
@@ -279,37 +355,33 @@ const SanjeevanCity: React.FC<SanjeevanCityProps> = ({ onExit }) => {
       return;
     }
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, highQuality ? 2 : 1.15));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, pixelRatioCap));
     renderer.setSize(container.clientWidth, container.clientHeight);
-    renderer.shadowMap.enabled = highQuality;
+    renderer.shadowMap.enabled = enableShadows;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.05;
+    renderer.toneMappingExposure = 1.04;
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#D8C8B4');
-    scene.fog = new THREE.FogExp2('#D8C8B4', highQuality ? 0.0042 : 0.0055);
-
     const camera = new THREE.PerspectiveCamera(
       62,
       container.clientWidth / container.clientHeight,
       0.2,
-      450
+      460
     );
 
-    // Golden-hour / warm daylight lighting
     const hemi = new THREE.HemisphereLight('#FFF6EA', '#6E5D4F', 0.85);
     scene.add(hemi);
 
     const sun = new THREE.DirectionalLight('#FFE5C4', 1.55);
-    sun.position.set(70, 110, 55);
-    sun.castShadow = highQuality;
-    if (highQuality) {
-      sun.shadow.mapSize.set(2048, 2048);
+    sun.castShadow = enableShadows;
+    if (enableShadows) {
+      const sRes = quality === 'ultra' ? 2048 : 1024;
+      sun.shadow.mapSize.set(sRes, sRes);
       sun.shadow.camera.near = 10;
       sun.shadow.camera.far = 280;
-      const d = 110;
+      const d = 115;
       sun.shadow.camera.left = -d;
       sun.shadow.camera.right = d;
       sun.shadow.camera.top = d;
@@ -318,30 +390,63 @@ const SanjeevanCity: React.FC<SanjeevanCityProps> = ({ onExit }) => {
     }
     scene.add(sun);
 
-    const worldHandles = buildCityWorld(scene, highQuality);
-    // Hide already-collected tokens
+    const worldHandles = buildCityWorld(scene, enableShadows);
     collectedRef.current.forEach((id) => {
       const m = worldHandles.collectibleMeshes.get(id);
       if (m) m.visible = false;
     });
 
+    const syncAtmosphere = () => {
+      applyAtmosphere(scene, sun, hemi, timeOfDayRef.current, weatherRef.current);
+      worldHandles.setWetness(weatherRef.current === 'rain');
+    };
+    syncAtmosphere();
+    atmosphereHookRef.current = syncAtmosphere;
+
+    const vfx = new SkateVFXSystem(scene, quality);
+    const audio = new SkateAudioEngine();
+    audio.setMuted(muted);
+    audioRef.current = audio;
+
     const rig = createSkaterRig(boardRef.current, outfitRef.current);
     rigRef.current = rig;
     scene.add(rig.root);
 
+    // Subtle Bloom Post-Processing on High/Ultra
+    let composer: EffectComposer | null = null;
+    if (enableBloom) {
+      composer = new EffectComposer(renderer);
+      composer.addPass(new RenderPass(scene, camera));
+      const bloom = new UnrealBloomPass(
+        new THREE.Vector2(container.clientWidth, container.clientHeight),
+        quality === 'ultra' ? 0.24 : 0.16,
+        0.45,
+        0.9
+      );
+      composer.addPass(bloom);
+    }
+
     // Input Tracking
     const heldKeys = new Set<string>();
     const edgeKeys = new Set<string>();
+    const releasedKeys = new Set<string>();
     let camYawOffset = 0;
     let camPitch = 0.28;
-    let camDist = 8.2;
+    let camDist = 8.0;
     let isDragging = false;
     let lastMouseX = 0;
     let lastMouseY = 0;
+    let cameraShake = 0;
+
+    let replayFrames = replayBufRef.current.getFrames();
+    let replayIdx = 0;
 
     const onKeyDown = (e: KeyboardEvent) => {
+      audio.init();
       if (e.code === 'Escape') {
-        if (landmarkOpenRef.current) {
+        if (replayingRef.current) {
+          setReplaying(false);
+        } else if (landmarkOpenRef.current) {
           setActiveLandmark(null);
         } else {
           setModal((m) => (m === 'none' ? 'pause' : 'none'));
@@ -353,7 +458,16 @@ const SanjeevanCity: React.FC<SanjeevanCityProps> = ({ onExit }) => {
       }
       heldKeys.add(e.code);
 
-      // Respawn key
+      if (e.code === bindingsRef.current.replay && modalRef.current === 'none') {
+        setReplaying((r) => {
+          if (!r) {
+            replayFrames = replayBufRef.current.getFrames();
+            replayIdx = 0;
+          }
+          return !r;
+        });
+      }
+
       if (e.code === bindingsRef.current.respawn && modalRef.current === 'none') {
         const st = physicsRef.current;
         st.x = st.lastSafePos[0];
@@ -366,9 +480,9 @@ const SanjeevanCity: React.FC<SanjeevanCityProps> = ({ onExit }) => {
         st.falling = false;
         st.grinding = false;
         st.manualing = false;
+        prevPhysicsRef.current = clonePhysicsState(st);
       }
 
-      // Interact with nearby Portfolio Landmark
       if (e.code === bindingsRef.current.interact && modalRef.current === 'none') {
         const st = physicsRef.current;
         const near = PORTFOLIO_LANDMARKS.find(
@@ -384,9 +498,11 @@ const SanjeevanCity: React.FC<SanjeevanCityProps> = ({ onExit }) => {
 
     const onKeyUp = (e: KeyboardEvent) => {
       heldKeys.delete(e.code);
+      releasedKeys.add(e.code);
     };
 
     const onMouseDown = (e: MouseEvent) => {
+      audio.init();
       isDragging = true;
       lastMouseX = e.clientX;
       lastMouseY = e.clientY;
@@ -419,14 +535,19 @@ const SanjeevanCity: React.FC<SanjeevanCityProps> = ({ onExit }) => {
       camera.aspect = container.clientWidth / container.clientHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(container.clientWidth, container.clientHeight);
+      composer?.setSize(container.clientWidth, container.clientHeight);
     };
     window.addEventListener('resize', onResize);
 
-    // Camera smooth state
     const camPos = new THREE.Vector3(0, 4, 18);
     const camLook = new THREE.Vector3(0, 1.5, 10);
     let lastTime = performance.now();
+    let accumulator = 0;
     let hudTimer = 0;
+    let fpsFrames = 0;
+    let fpsClock = 0;
+    let currentFps = 60;
+    let slowFrameClock = 0;
     let rafId = 0;
     let activeToast: string | null = null;
     let toastTimer = 0;
@@ -440,15 +561,50 @@ const SanjeevanCity: React.FC<SanjeevanCityProps> = ({ onExit }) => {
 
     const animate = (now: number) => {
       rafId = requestAnimationFrame(animate);
-      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      const rawDt = Math.min(0.05, (now - lastTime) / 1000);
       lastTime = now;
       const elapsed = now / 1000;
+
+      // Adaptive Frame-Time Monitor
+      fpsFrames += 1;
+      fpsClock += rawDt;
+      if (fpsClock >= 0.5) {
+        currentFps = Math.round(fpsFrames / fpsClock);
+        fpsFrames = 0;
+        fpsClock = 0;
+      }
+      if (adaptiveRef.current && rawDt > 0.032) {
+        slowFrameClock += rawDt;
+        if (slowFrameClock > 3.5 && (quality === 'ultra' || quality === 'high')) {
+          slowFrameClock = 0;
+          setQuality('medium');
+        }
+      } else {
+        slowFrameClock = Math.max(0, slowFrameClock - rawDt);
+      }
+
+      // Slow-Motion Replay Playback
+      if (replayingRef.current && replayFrames.length > 0) {
+        audio.updateContinuous(0, false, false);
+        replayIdx = (replayIdx + 0.35) % replayFrames.length;
+        const rf = replayFrames[Math.floor(replayIdx)];
+        rig.updateAnimation(rf, rawDt * 0.35, elapsed);
+        const orbitAngle = elapsed * 0.65;
+        camera.position.set(
+          rf.x + Math.sin(orbitAngle) * 5.2,
+          rf.y + 2.3,
+          rf.z + Math.cos(orbitAngle) * 5.2
+        );
+        camera.lookAt(rf.x, rf.y + 1.0, rf.z);
+        if (composer) composer.render();
+        else renderer.render(scene, camera);
+        return;
+      }
 
       if (modalRef.current === 'none' && !landmarkOpenRef.current) {
         const b = bindingsRef.current;
         const m = mobileInputRef.current;
 
-        // Gamepad polling
         let gpSteer = 0;
         let gpThrottle = 0;
         let gpPush = false;
@@ -485,10 +641,12 @@ const SanjeevanCity: React.FC<SanjeevanCityProps> = ({ onExit }) => {
           right: heldKeys.has(b.right),
           olliePressed: edgeKeys.has(b.ollie) || m.ollie || gpOllie,
           ollieHeld: heldKeys.has(b.ollie),
+          ollieReleased: releasedKeys.has(b.ollie),
           push: heldKeys.has(b.push) || m.push || gpPush,
           kickflipPressed: edgeKeys.has(b.kickflip) || m.kickflip || gpKick,
           heelflipPressed: edgeKeys.has(b.heelflip) || gpHeel,
           shoveItPressed: edgeKeys.has(b.shoveIt) || m.shoveIt || gpShove,
+          shove360Pressed: edgeKeys.has(b.shove360),
           varialPressed: edgeKeys.has(b.varial),
           manualPressed: edgeKeys.has(b.manual) || m.manual,
           manualHeld: heldKeys.has(b.manual) || m.manual,
@@ -496,41 +654,93 @@ const SanjeevanCity: React.FC<SanjeevanCityProps> = ({ onExit }) => {
           throttleAxis: m.throttle !== 0 ? m.throttle : gpThrottle,
         };
 
-        // Reset one-shot mobile triggers
         m.ollie = false;
         m.kickflip = false;
         m.shoveIt = false;
         edgeKeys.clear();
+        releasedKeys.clear();
 
         const prevBest = comboRef.current.bestCombo;
         const prevTotal = comboRef.current.totalScore;
         const prevGrinds = comboRef.current.totalGrinds;
 
-        stepSkateboardPhysics(
+        // 120 Hz Fixed-Timestep Accumulator
+        accumulator += rawDt;
+        let steps = 0;
+        while (accumulator >= FIXED_DT && steps < 6) {
+          prevPhysicsRef.current = clonePhysicsState(physicsRef.current);
+          const ev = stepSkateboardPhysics(
+            physicsRef.current,
+            input,
+            FIXED_DT,
+            boardRef.current,
+            comboRef.current
+          );
+          // Clear edge-triggered inputs after first sub-step
+          input.olliePressed = false;
+          input.ollieReleased = false;
+          input.kickflipPressed = false;
+          input.heelflipPressed = false;
+          input.shoveItPressed = false;
+          input.shove360Pressed = false;
+          input.varialPressed = false;
+          input.manualPressed = false;
+
+          if (ev.popped || ev.flipped) audio.playPop();
+          if (ev.pushed) audio.playPush();
+          if (ev.bailed) {
+            audio.playBail();
+            cameraShake = Math.max(cameraShake, 0.45);
+          }
+          if (ev.landedImpact > 0.15) {
+            audio.playLand(ev.landedImpact);
+            vfx.emitDust(
+              physicsRef.current.x,
+              physicsRef.current.y,
+              physicsRef.current.z,
+              Math.round(4 + ev.landedImpact * 6)
+            );
+            cameraShake = Math.max(cameraShake, ev.landedImpact * 0.25);
+          }
+          if (ev.reverted) {
+            vfx.emitDust(physicsRef.current.x, physicsRef.current.y, physicsRef.current.z, 5);
+          }
+
+          accumulator -= FIXED_DT;
+          steps += 1;
+        }
+
+        const alpha = Math.max(0, Math.min(1, accumulator / FIXED_DT));
+        const renderState = interpolatePhysicsState(
+          prevPhysicsRef.current,
           physicsRef.current,
-          input,
-          dt,
-          boardRef.current,
-          comboRef.current
+          alpha
         );
 
-        const st = physicsRef.current;
-        rig.updateAnimation(st, dt, elapsed);
+        rig.updateAnimation(renderState, rawDt, elapsed);
+        replayBufRef.current.push(renderState);
 
-        // Award XP when combos bank
+        // Continuous audio & grind sparks
+        audio.updateContinuous(renderState.speed, renderState.grounded, renderState.grinding);
+        if (renderState.grinding) {
+          vfx.emitSparks(renderState.x, renderState.y, renderState.z, 2);
+        }
+        vfx.update(rawDt, renderState.x, renderState.y, renderState.z, weatherRef.current);
+
+        // XP & Best Score
         const bankedDelta = comboRef.current.totalScore - prevTotal;
         if (bankedDelta > 0) {
           setXp((v) => v + Math.max(15, Math.round(bankedDelta * 0.04)));
           setBestScore((bs) => Math.max(bs, comboRef.current.totalScore));
         }
 
-        // Check Collectible Pickups
+        // Collectibles
         for (const col of COLLECTIBLES) {
           if (collectedRef.current.has(col.id)) continue;
           const dist = Math.hypot(
-            st.x - col.position[0],
-            st.y + 0.8 - col.position[1],
-            st.z - col.position[2]
+            renderState.x - col.position[0],
+            renderState.y + 0.8 - col.position[1],
+            renderState.z - col.position[2]
           );
           if (dist < 1.85) {
             collectedRef.current.add(col.id);
@@ -538,84 +748,95 @@ const SanjeevanCity: React.FC<SanjeevanCityProps> = ({ onExit }) => {
             if (mesh) mesh.visible = false;
             setCollectedIds(Array.from(collectedRef.current));
             setXp((v) => v + col.xp);
+            audio.playPickup();
             showToast(`Token Collected! +${col.xp} XP`);
           }
         }
 
-        // Check Skate Spot Discovery
+        // Skate Spots
         for (const spot of SKATE_SPOTS) {
           if (spotsRef.current.has(spot.id)) continue;
-          const dist = Math.hypot(st.x - spot.position[0], st.z - spot.position[2]);
-          if (dist < spot.radius) {
+          if (Math.hypot(renderState.x - spot.position[0], renderState.z - spot.position[2]) < spot.radius) {
             spotsRef.current.add(spot.id);
             setDiscoveredSpots(Array.from(spotsRef.current));
             setXp((v) => v + spot.xpReward);
+            audio.playPickup();
             showToast(`Spot Discovered: ${spot.name} (+${spot.xpReward} XP)`);
           }
         }
 
-        // Check Challenges
+        // Challenges
         const ch = CITY_CHALLENGES.find((c) => c.id === activeChallengeRef.current);
         if (ch && !completedChRef.current.has(ch.id)) {
           let done = false;
           if (ch.kind === 'score' && comboRef.current.totalScore >= ch.target) done = true;
-          if (ch.kind === 'combo' && comboRef.current.bestCombo > prevBest && comboRef.current.totalTricksLanded >= 1) {
-            // Check if any combo reached >= target multiplier via statusBanner or tracked multiplier
-          }
-          if (ch.kind === 'combo' && comboRef.current.statusBanner?.kind === 'land' && comboRef.current.statusBanner.text.includes(`(${ch.target}×)`)) {
+          if (
+            ch.kind === 'combo' &&
+            comboRef.current.bestCombo > prevBest &&
+            comboRef.current.statusBanner?.text.includes(`(${ch.target}×)`)
+          ) {
             done = true;
           }
-          if (ch.kind === 'grind_chain' && prevGrinds < ch.target && comboRef.current.totalGrinds >= ch.target) {
+          if (
+            ch.kind === 'grind_chain' &&
+            prevGrinds < ch.target &&
+            comboRef.current.totalGrinds >= ch.target
+          ) {
             done = true;
           }
-          if (ch.kind === 'spot_discovery' && spotsRef.current.size >= ch.target) {
-            done = true;
-          }
-
+          if (ch.kind === 'spot_discovery' && spotsRef.current.size >= ch.target) done = true;
           if (done) {
             completedChRef.current.add(ch.id);
             setCompletedChallenges(Array.from(completedChRef.current));
             setXp((v) => v + ch.xpReward);
+            audio.playPickup();
             showToast(`Challenge Complete: ${ch.title} (+${ch.xpReward} XP)`);
           }
         }
 
-        // Time Trial Checkpoints
-        if (timeTrialRef.current.active) {
-          const ttCh = CITY_CHALLENGES.find((c) => c.kind === 'time_trial');
-          const cps = ttCh?.checkpoints || [];
-          const nextTime = timeTrialRef.current.timeLeft - dt;
+        // Time Trials (Coastal Sprint or Escape Route)
+        if (routeTrialRef.current.active) {
+          const cps =
+            routeTrialRef.current.kind === 'escape'
+              ? ESCAPE_ROUTE_CHECKPOINTS
+              : CITY_CHALLENGES.find((c) => c.kind === 'time_trial')?.checkpoints || [];
+          const nextTime = routeTrialRef.current.timeLeft - rawDt;
           if (nextTime <= 0) {
-            setTimeTrialState({ active: false, checkpointIdx: 0, timeLeft: 45 });
-            showToast('Time Trial Expired! Try again.');
+            setRouteTrial({ active: false, kind: 'coastal', checkpointIdx: 0, timeLeft: 45 });
+            showToast('Time Expired! Try again.');
           } else {
-            const targetPt = cps[timeTrialRef.current.checkpointIdx];
+            const targetPt = cps[routeTrialRef.current.checkpointIdx];
             if (targetPt) {
               worldHandles.checkpointMeshes.forEach((m, idx) => {
-                m.visible = idx === timeTrialRef.current.checkpointIdx;
+                m.visible = idx === routeTrialRef.current.checkpointIdx % 4;
                 if (m.visible) {
                   m.position.set(targetPt[0], targetPt[1] + 1.8, targetPt[2]);
-                  m.rotation.y += dt * 2.2;
+                  m.rotation.y += rawDt * 2.2;
                 }
               });
-              if (Math.hypot(st.x - targetPt[0], st.z - targetPt[2]) < 4.5) {
-                const nextIdx = timeTrialRef.current.checkpointIdx + 1;
-                if (nextIdx >= cps.length && ttCh) {
-                  completedChRef.current.add(ttCh.id);
-                  setCompletedChallenges(Array.from(completedChRef.current));
-                  setXp((v) => v + ttCh.xpReward);
-                  setTimeTrialState({ active: false, checkpointIdx: 0, timeLeft: 45 });
+              if (Math.hypot(renderState.x - targetPt[0], renderState.z - targetPt[2]) < 5.0) {
+                const nextIdx = routeTrialRef.current.checkpointIdx + 1;
+                audio.playPickup();
+                if (nextIdx >= cps.length) {
+                  const reward = routeTrialRef.current.kind === 'escape' ? 600 : 400;
+                  setXp((v) => v + reward);
+                  setRouteTrial({ active: false, kind: 'coastal', checkpointIdx: 0, timeLeft: 45 });
                   worldHandles.checkpointMeshes.forEach((m) => (m.visible = false));
-                  showToast(`Boardwalk Sprint Complete! (+${ttCh.xpReward} XP)`);
+                  showToast(
+                    routeTrialRef.current.kind === 'escape'
+                      ? `Escape Route Cleared! (+${reward} XP)`
+                      : `Boardwalk Sprint Complete! (+${reward} XP)`
+                  );
                 } else {
-                  setTimeTrialState({
+                  setRouteTrial({
                     active: true,
+                    kind: routeTrialRef.current.kind,
                     checkpointIdx: nextIdx,
                     timeLeft: nextTime,
                   });
                 }
               } else {
-                timeTrialRef.current.timeLeft = nextTime;
+                routeTrialRef.current.timeLeft = nextTime;
               }
             }
           }
@@ -623,49 +844,61 @@ const SanjeevanCity: React.FC<SanjeevanCityProps> = ({ onExit }) => {
           worldHandles.checkpointMeshes.forEach((m) => (m.visible = false));
         }
 
-        // Smooth Third-Person Follow Camera with obstacle height avoidance
-        const followYaw = st.yaw + camYawOffset;
-        const targetCamX = st.x - Math.sin(followYaw) * Math.cos(camPitch) * camDist;
-        const targetCamZ = st.z - Math.cos(followYaw) * Math.cos(camPitch) * camDist;
-        let targetCamY = st.y + 1.6 + Math.sin(camPitch) * camDist;
+        // Dynamic Third-Person Camera (Speed distance, banking, shake, ground clamp)
+        const speedDist = camDist + Math.min(2.8, Math.abs(renderState.speed) * 0.09);
+        const followYaw = renderState.yaw + camYawOffset;
+        const targetCamX =
+          renderState.x - Math.sin(followYaw) * Math.cos(camPitch) * speedDist;
+        const targetCamZ =
+          renderState.z - Math.cos(followYaw) * Math.cos(camPitch) * speedDist;
+        let targetCamY = renderState.y + 1.65 + Math.sin(camPitch) * speedDist;
 
         const camGround = sampleGround(targetCamX, targetCamZ, targetCamY + 1);
         if (targetCamY < camGround.groundY + 0.9) {
           targetCamY = camGround.groundY + 0.9;
         }
 
-        const lerpAlpha = 1 - Math.exp(-8.5 * dt);
+        const lerpAlpha = 1 - Math.exp(-9.0 * rawDt);
         camPos.lerp(new THREE.Vector3(targetCamX, targetCamY, targetCamZ), lerpAlpha);
-        camLook.lerp(new THREE.Vector3(st.x, st.y + 1.25, st.z), lerpAlpha * 1.2);
+        camLook.lerp(
+          new THREE.Vector3(renderState.x, renderState.y + 1.25, renderState.z),
+          lerpAlpha * 1.2
+        );
 
         camera.position.copy(camPos);
+        if (cameraShake > 0.01) {
+          camera.position.x += (Math.random() - 0.5) * cameraShake;
+          camera.position.y += (Math.random() - 0.5) * cameraShake;
+          cameraShake = Math.max(0, cameraShake - rawDt * 2.5);
+        }
         camera.lookAt(camLook);
+        camera.rotation.z += renderState.roll * 0.16; // Camera banking during carves
 
-        const targetFov = 60 + Math.min(14, Math.abs(st.speed) * 0.48);
+        const targetFov = 60 + Math.min(16, Math.abs(renderState.speed) * 0.52);
         if (Math.abs(camera.fov - targetFov) > 0.1) {
-          camera.fov += (targetFov - camera.fov) * 0.1;
+          camera.fov += (targetFov - camera.fov) * 0.12;
           camera.updateProjectionMatrix();
         }
+      } else {
+        audio.updateContinuous(0, false, false);
       }
 
-      // Animate collectibles & landmark rings
       worldHandles.collectibleMeshes.forEach((m) => {
         if (m.visible) {
-          m.rotation.y += dt * 2.0;
+          m.rotation.y += rawDt * 2.0;
           m.position.y += Math.sin(elapsed * 3 + m.position.x) * 0.002;
         }
       });
       worldHandles.landmarkRings.forEach((r) => {
-        r.rotation.y += dt * 1.1;
+        r.rotation.y += rawDt * 1.1;
       });
 
       if (toastTimer > 0) {
-        toastTimer -= dt;
+        toastTimer -= rawDt;
         if (toastTimer <= 0) activeToast = null;
       }
 
-      // Throttle React HUD updates to ~18Hz for 60fps Three.js loop
-      hudTimer += dt;
+      hudTimer += rawDt;
       if (hudTimer >= 0.055) {
         hudTimer = 0;
         const st = physicsRef.current;
@@ -678,6 +911,9 @@ const SanjeevanCity: React.FC<SanjeevanCityProps> = ({ onExit }) => {
             curDistrict = d;
           }
         }
+        if (st.y < -1.2) {
+          curDistrict = DISTRICTS.find((d) => d.id === 'underground') || curDistrict;
+        }
 
         const nearLm =
           PORTFOLIO_LANDMARKS.find(
@@ -689,6 +925,7 @@ const SanjeevanCity: React.FC<SanjeevanCityProps> = ({ onExit }) => {
 
         setHud({
           speedKmh: Math.round(Math.abs(st.speed) * 3.6),
+          fps: currentFps,
           districtId: curDistrict.id,
           districtName: curDistrict.name,
           x: st.x,
@@ -697,12 +934,14 @@ const SanjeevanCity: React.FC<SanjeevanCityProps> = ({ onExit }) => {
           grindBalance: st.grindBalance,
           manualing: st.manualing,
           manualBalance: st.manualBalance,
+          crouchPreload: st.crouchPreload,
           tricks: comboRef.current.getSnapshot(),
           toast: activeToast,
         });
       }
 
-      renderer.render(scene, camera);
+      if (composer) composer.render();
+      else renderer.render(scene, camera);
     };
 
     rafId = requestAnimationFrame(animate);
@@ -716,19 +955,54 @@ const SanjeevanCity: React.FC<SanjeevanCityProps> = ({ onExit }) => {
       window.removeEventListener('mousemove', onMouseMove);
       renderer.domElement.removeEventListener('wheel', onWheel);
       window.removeEventListener('resize', onResize);
+      vfx.dispose();
+      audio.dispose();
       worldHandles.dispose();
+      composer?.dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
       }
     };
-  }, [highQuality]);
+  }, [quality, muted]);
 
   const teleportToDistrict = (districtId: DistrictId) => {
     const d = DISTRICTS.find((item) => item.id === districtId);
     if (!d) return;
     physicsRef.current = createInitialPhysicsState(d.spawn, d.spawnYaw);
+    prevPhysicsRef.current = clonePhysicsState(physicsRef.current);
     setModal('none');
+  };
+
+  const startMode = (mode: GameMode) => {
+    audioRef.current?.playMenuClick();
+    setGameMode(mode);
+    if (mode === 'escape') {
+      teleportToDistrict('downtown');
+      setRouteTrial({ active: true, kind: 'escape', checkpointIdx: 0, timeLeft: 90 });
+    } else if (mode === 'stunt') {
+      setActiveChallengeId('ch-score-5k');
+      setModal('none');
+    } else if (mode === 'combo') {
+      setActiveChallengeId('ch-combo-4x');
+      setModal('none');
+    } else if (mode === 'spots') {
+      setActiveChallengeId('ch-spots-6');
+      setModal('none');
+    } else {
+      setRouteTrial((r) => ({ ...r, active: false }));
+      setModal('none');
+    }
+  };
+
+  const cycleTimeOfDay = () => {
+    const order: TimeOfDay[] = ['golden', 'noon', 'sunset', 'night'];
+    setTimeOfDay((t) => order[(order.indexOf(t) + 1) % order.length]);
+  };
+
+  const cycleWeather = () => {
+    const order: WeatherMode[] = ['clear', 'overcast', 'rain'];
+    setWeather((w) => order[(order.indexOf(w) + 1) % order.length]);
   };
 
   if (webglError) {
@@ -736,7 +1010,7 @@ const SanjeevanCity: React.FC<SanjeevanCityProps> = ({ onExit }) => {
       <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#191919] p-6 text-[#F5EFE5]">
         <h2 className="font-serif text-3xl text-[#EFA15F]">WebGL Unavailable</h2>
         <p className="mt-3 max-w-md text-center text-sm text-[#E8DCCE]/80">
-          Sanjeevan City requires WebGL hardware acceleration. Please enable WebGL in your browser or return to the portfolio.
+          Sanjeevan City requires WebGL hardware acceleration.
         </p>
         <button
           type="button"
@@ -749,20 +1023,37 @@ const SanjeevanCity: React.FC<SanjeevanCityProps> = ({ onExit }) => {
     );
   }
 
-  const activeChallenge = CITY_CHALLENGES.find((c) => c.id === activeChallengeId) || CITY_CHALLENGES[0];
+  const activeChallenge =
+    CITY_CHALLENGES.find((c) => c.id === activeChallengeId) || CITY_CHALLENGES[0];
 
   return (
     <div className="fixed inset-0 z-50 select-none overflow-hidden bg-[#191919] font-sans text-[#F5EFE5]">
-      {/* 3D Canvas */}
       <div ref={mountRef} className="h-full w-full cursor-grab active:cursor-grabbing" />
 
-      {/* TOP-LEFT HUD: District + Level/XP + Active Challenge */}
+      {/* REPLAY OVERLAY */}
+      {replaying && (
+        <div className="pointer-events-none absolute inset-x-0 top-6 flex justify-center">
+          <div className="pointer-events-auto flex items-center gap-3 rounded-full border border-[#EFA15F] bg-[#191919]/85 px-5 py-2 text-xs font-bold uppercase tracking-[0.2em] text-[#EFA15F] backdrop-blur-md">
+            <Film className="h-4 w-4 animate-pulse" />
+            <span>Slow-Mo Replay (0.35×)</span>
+            <button
+              type="button"
+              onClick={() => setReplaying(false)}
+              className="ml-2 rounded-full bg-[#EFA15F] px-2.5 py-0.5 text-[10px] text-[#191919]"
+            >
+              Exit ({prettyKey(bindings.replay)})
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* TOP-LEFT HUD */}
       <div className="pointer-events-none absolute left-4 top-4 flex flex-col gap-2">
         <div className="pointer-events-auto flex items-center gap-3 rounded-xl border border-[#E8DCCE]/20 bg-[#191919]/75 px-3.5 py-2 backdrop-blur-md">
           <Compass className="h-4 w-4 text-[#EFA15F]" />
           <div>
             <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#E8DCCE]/60">
-              Sanjeevan City
+              {GAME_MODE_LABELS[gameMode]} · {hud.fps} FPS
             </div>
             <div className="text-sm font-semibold text-[#F5EFE5]">{hud.districtName}</div>
           </div>
@@ -782,22 +1073,32 @@ const SanjeevanCity: React.FC<SanjeevanCityProps> = ({ onExit }) => {
 
         <button
           type="button"
-          onClick={() => setModal('challenges')}
+          onClick={() => setModal('modes')}
           className="pointer-events-auto flex items-center gap-2.5 rounded-xl border border-[#E8DCCE]/15 bg-[#191919]/70 px-3 py-1.5 text-left backdrop-blur-md transition hover:border-[#EFA15F]/60"
         >
           <Trophy className="h-3.5 w-3.5 text-[#EFA15F]" />
           <div className="text-xs">
-            <span className="font-semibold text-[#F5EFE5]">{activeChallenge.title}</span>
-            <span className="ml-2 text-[#E8DCCE]/70">
-              {completedChallenges.includes(activeChallenge.id) ? '✓ Done' : activeChallenge.description}
-            </span>
+            {routeTrial.active ? (
+              <span className="font-semibold text-[#EFA15F]">
+                Checkpoint {routeTrial.checkpointIdx + 1} · {Math.ceil(routeTrial.timeLeft)}s
+              </span>
+            ) : (
+              <>
+                <span className="font-semibold text-[#F5EFE5]">{activeChallenge.title}</span>
+                <span className="ml-2 text-[#E8DCCE]/70">
+                  {completedChallenges.includes(activeChallenge.id)
+                    ? '✓ Done'
+                    : activeChallenge.description}
+                </span>
+              </>
+            )}
           </div>
         </button>
       </div>
 
-      {/* TOP-RIGHT HUD: Score, Speed, Minimap & Quick Actions */}
+      {/* TOP-RIGHT HUD */}
       <div className="pointer-events-none absolute right-4 top-4 flex flex-col items-end gap-2">
-        <div className="pointer-events-auto flex items-center gap-4 rounded-xl border border-[#E8DCCE]/20 bg-[#191919]/75 px-4 py-2 backdrop-blur-md">
+        <div className="pointer-events-auto flex items-center gap-3 rounded-xl border border-[#E8DCCE]/20 bg-[#191919]/75 px-4 py-2 backdrop-blur-md">
           <div className="text-right">
             <div className="text-[10px] uppercase tracking-[0.18em] text-[#E8DCCE]/60">Score</div>
             <div className="font-mono text-lg font-bold text-[#F5EFE5]">
@@ -810,7 +1111,31 @@ const SanjeevanCity: React.FC<SanjeevanCityProps> = ({ onExit }) => {
               {hud.speedKmh} <span className="text-[10px] font-normal text-[#E8DCCE]/70">km/h</span>
             </div>
           </div>
-          <div className="flex items-center gap-1 border-l border-[#E8DCCE]/15 pl-3">
+          <div className="flex items-center gap-1 border-l border-[#E8DCCE]/15 pl-2.5">
+            <button
+              type="button"
+              onClick={cycleTimeOfDay}
+              title={`Time: ${timeOfDay}`}
+              className="rounded-lg p-1.5 text-[#E8DCCE] hover:bg-[#F5EFE5]/10 hover:text-[#EFA15F]"
+            >
+              <Sun className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={cycleWeather}
+              title={`Weather: ${weather}`}
+              className="rounded-lg p-1.5 text-[#E8DCCE] hover:bg-[#F5EFE5]/10 hover:text-[#EFA15F]"
+            >
+              <CloudRain className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setMuted((m) => !m)}
+              title={muted ? 'Unmute Audio' : 'Mute Audio'}
+              className="rounded-lg p-1.5 text-[#E8DCCE] hover:bg-[#F5EFE5]/10 hover:text-[#EFA15F]"
+            >
+              {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+            </button>
             <button
               type="button"
               onClick={() => setModal('map')}
@@ -822,7 +1147,7 @@ const SanjeevanCity: React.FC<SanjeevanCityProps> = ({ onExit }) => {
             <button
               type="button"
               onClick={() => setModal('garage')}
-              title="Skate Shop / Customize"
+              title="Skate Shop"
               className="rounded-lg p-1.5 text-[#E8DCCE] hover:bg-[#F5EFE5]/10 hover:text-[#EFA15F]"
             >
               <Sliders className="h-4 w-4" />
@@ -838,7 +1163,7 @@ const SanjeevanCity: React.FC<SanjeevanCityProps> = ({ onExit }) => {
           </div>
         </div>
 
-        {/* Compact Radar Minimap */}
+        {/* Minimap */}
         <div className="relative h-24 w-24 overflow-hidden rounded-full border border-[#E8DCCE]/25 bg-[#191919]/75 backdrop-blur-md">
           {DISTRICTS.map((d) => {
             const mx = 48 + (d.center[0] / 240) * 44;
@@ -846,14 +1171,14 @@ const SanjeevanCity: React.FC<SanjeevanCityProps> = ({ onExit }) => {
             return (
               <div
                 key={d.id}
-                className="absolute h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full opacity-70"
+                className="absolute h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full opacity-75"
                 style={{ left: mx, top: mz, backgroundColor: d.accentColor }}
                 title={d.name}
               />
             );
           })}
           <div
-            className="absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#191919] bg-[#F5EFE5] shadow"
+            className="absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#191919] bg-[#F5EFE5]"
             style={{
               left: 48 + (hud.x / 240) * 44,
               top: 48 + (hud.z / 240) * 44,
@@ -862,7 +1187,7 @@ const SanjeevanCity: React.FC<SanjeevanCityProps> = ({ onExit }) => {
         </div>
       </div>
 
-      {/* TOAST NOTIFICATION */}
+      {/* TOAST */}
       {hud.toast && (
         <div className="pointer-events-none absolute left-1/2 top-20 -translate-x-1/2 rounded-full border border-[#EFA15F]/50 bg-[#191919]/85 px-4 py-1.5 text-xs font-semibold tracking-wide text-[#EFA15F] shadow-lg backdrop-blur-md">
           <Sparkles className="mr-1.5 inline h-3.5 w-3.5" />
@@ -870,7 +1195,7 @@ const SanjeevanCity: React.FC<SanjeevanCityProps> = ({ onExit }) => {
         </div>
       )}
 
-      {/* NEARBY PORTFOLIO LANDMARK PROMPT */}
+      {/* LANDMARK PROMPT */}
       {nearbyLandmark && !activeLandmark && (
         <div className="pointer-events-auto absolute bottom-32 left-1/2 -translate-x-1/2">
           <button
@@ -886,25 +1211,42 @@ const SanjeevanCity: React.FC<SanjeevanCityProps> = ({ onExit }) => {
         </div>
       )}
 
-      {/* BALANCE METER (GRIND OR MANUAL) */}
-      {(hud.grinding || hud.manualing) && (
+      {/* CROUCH CHARGE / BALANCE METER */}
+      {(hud.grinding || hud.manualing || hud.crouchPreload > 0.1) && (
         <div className="pointer-events-none absolute bottom-36 left-1/2 flex -translate-x-1/2 flex-col items-center gap-1">
           <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#EFA15F]">
-            {hud.grinding ? 'Grind Balance (A / D)' : 'Manual Balance (W / S)'}
+            {hud.grinding
+              ? 'Grind Balance (A / D)'
+              : hud.manualing
+                ? 'Manual Balance (W / S)'
+                : 'Ollie Pop Charge'}
           </span>
           <div className="relative h-2.5 w-44 overflow-hidden rounded-full border border-[#E8DCCE]/40 bg-[#191919]/85">
-            <div className="absolute left-1/2 top-0 h-full w-0.5 -translate-x-1/2 bg-[#F5EFE5]/40" />
-            <div
-              className="absolute top-0 h-full w-3 -translate-x-1/2 rounded-full bg-[#EFA15F]"
-              style={{
-                left: `${50 + Math.max(-1, Math.min(1, hud.grinding ? hud.grindBalance : hud.manualBalance)) * 45}%`,
-              }}
-            />
+            {hud.grinding || hud.manualing ? (
+              <>
+                <div className="absolute left-1/2 top-0 h-full w-0.5 -translate-x-1/2 bg-[#F5EFE5]/40" />
+                <div
+                  className="absolute top-0 h-full w-3 -translate-x-1/2 rounded-full bg-[#EFA15F]"
+                  style={{
+                    left: `${
+                      50 +
+                      Math.max(-1, Math.min(1, hud.grinding ? hud.grindBalance : hud.manualBalance)) *
+                        45
+                    }%`,
+                  }}
+                />
+              </>
+            ) : (
+              <div
+                className="h-full bg-[#EFA15F]"
+                style={{ width: `${hud.crouchPreload * 100}%` }}
+              />
+            )}
           </div>
         </div>
       )}
 
-      {/* LIVE COMBO & TRICK FEED */}
+      {/* LIVE COMBO */}
       <div className="pointer-events-none absolute bottom-12 left-1/2 flex -translate-x-1/2 flex-col items-center gap-1.5 text-center">
         {hud.tricks.multiplier > 0 && (
           <div className="rounded-2xl border border-[#EFA15F]/40 bg-[#191919]/85 px-5 py-2 backdrop-blur-md">
@@ -921,8 +1263,8 @@ const SanjeevanCity: React.FC<SanjeevanCityProps> = ({ onExit }) => {
           <div
             className={`rounded-full px-4 py-1 text-xs font-bold tracking-wider backdrop-blur-md ${
               hud.tricks.statusBanner.kind === 'bail'
-                ? 'bg-red-950/85 text-red-300 border border-red-400/40'
-                : 'bg-[#191919]/85 text-[#EFA15F] border border-[#EFA15F]/40'
+                ? 'border border-red-400/40 bg-red-950/85 text-red-300'
+                : 'border border-[#EFA15F]/40 bg-[#191919]/85 text-[#EFA15F]'
             }`}
           >
             {hud.tricks.statusBanner.text}
@@ -930,18 +1272,18 @@ const SanjeevanCity: React.FC<SanjeevanCityProps> = ({ onExit }) => {
         )}
       </div>
 
-      {/* DESKTOP COMPACT CONTROL GUIDE */}
+      {/* DESKTOP CONTROLS STRIP */}
       <div className="pointer-events-none absolute bottom-3 left-1/2 hidden -translate-x-1/2 items-center gap-3 rounded-full border border-[#E8DCCE]/15 bg-[#191919]/70 px-4 py-1 text-[10px] text-[#E8DCCE]/80 backdrop-blur-md md:flex">
         <span><b>{prettyKey(bindings.accelerate)}/{prettyKey(bindings.brake)}</b> Ride</span>
-        <span><b>{prettyKey(bindings.left)}/{prettyKey(bindings.right)}</b> Steer/Spin</span>
+        <span><b>{prettyKey(bindings.left)}/{prettyKey(bindings.right)}</b> Carve/Spin</span>
         <span><b>{prettyKey(bindings.push)}</b> Push</span>
         <span><b>{prettyKey(bindings.ollie)}</b> Ollie</span>
-        <span><b>{prettyKey(bindings.kickflip)}/{prettyKey(bindings.heelflip)}/{prettyKey(bindings.shoveIt)}/{prettyKey(bindings.varial)}</b> Flips</span>
+        <span><b>{prettyKey(bindings.kickflip)}/{prettyKey(bindings.heelflip)}/{prettyKey(bindings.shoveIt)}/{prettyKey(bindings.shove360)}/{prettyKey(bindings.varial)}</b> Flips</span>
         <span><b>{prettyKey(bindings.manual)}</b> Manual</span>
-        <span><b>{prettyKey(bindings.respawn)}</b> Respawn</span>
+        <span><b>{prettyKey(bindings.replay)}</b> Replay</span>
       </div>
 
-      {/* MOBILE TOUCH CONTROLS */}
+      {/* MOBILE CONTROLS */}
       <div className="pointer-events-none absolute inset-x-4 bottom-4 flex items-end justify-between md:hidden">
         <div className="pointer-events-auto grid grid-cols-3 gap-1.5">
           <div />
@@ -1064,17 +1406,18 @@ const SanjeevanCity: React.FC<SanjeevanCityProps> = ({ onExit }) => {
         </div>
       )}
 
-      {/* PAUSE / GARAGE / MAP / CONTROLS / CHALLENGES MODALS */}
+      {/* MODALS */}
       {modal !== 'none' && (
         <div className="absolute inset-0 z-40 flex items-center justify-center bg-[#191919]/75 p-4 backdrop-blur-md">
-          <div className="w-full max-w-xl rounded-2xl border border-[#E8DCCE]/25 bg-[#191919] p-6 text-[#F5EFE5] shadow-2xl">
+          <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-[#E8DCCE]/25 bg-[#191919] p-6 text-[#F5EFE5] shadow-2xl">
             <div className="flex items-center justify-between border-b border-[#E8DCCE]/15 pb-3">
               <h2 className="font-serif text-2xl text-[#EFA15F]">
                 {modal === 'pause' && 'Sanjeevan City — Paused'}
                 {modal === 'garage' && 'Skate Shop & Customization'}
                 {modal === 'map' && 'City Districts & Fast Travel'}
-                {modal === 'controls' && 'Controls & Graphics'}
+                {modal === 'controls' && 'Controls & Graphics Settings'}
                 {modal === 'challenges' && 'Challenges & Achievements'}
+                {modal === 'modes' && 'Select Game Mode'}
               </h2>
               <button
                 type="button"
@@ -1117,6 +1460,13 @@ const SanjeevanCity: React.FC<SanjeevanCityProps> = ({ onExit }) => {
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
+                    onClick={() => setModal('modes')}
+                    className="flex items-center justify-center gap-2 rounded-xl border border-[#E8DCCE]/20 py-2.5 text-xs font-semibold hover:border-[#EFA15F]"
+                  >
+                    <Trophy className="h-4 w-4 text-[#EFA15F]" /> Game Modes
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => setModal('map')}
                     className="flex items-center justify-center gap-2 rounded-xl border border-[#E8DCCE]/20 py-2.5 text-xs font-semibold hover:border-[#EFA15F]"
                   >
@@ -1131,23 +1481,24 @@ const SanjeevanCity: React.FC<SanjeevanCityProps> = ({ onExit }) => {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setModal('challenges')}
-                    className="flex items-center justify-center gap-2 rounded-xl border border-[#E8DCCE]/20 py-2.5 text-xs font-semibold hover:border-[#EFA15F]"
-                  >
-                    <Award className="h-4 w-4 text-[#EFA15F]" /> Challenges
-                  </button>
-                  <button
-                    type="button"
                     onClick={() => setModal('controls')}
                     className="flex items-center justify-center gap-2 rounded-xl border border-[#E8DCCE]/20 py-2.5 text-xs font-semibold hover:border-[#EFA15F]"
                   >
-                    <Settings className="h-4 w-4 text-[#EFA15F]" /> Controls & Quality
+                    <Settings className="h-4 w-4 text-[#EFA15F]" /> Graphics & Keys
                   </button>
                 </div>
                 <button
                   type="button"
+                  onClick={() => setModal('challenges')}
+                  className="flex items-center justify-center gap-2 rounded-xl border border-[#E8DCCE]/20 py-2 text-xs font-semibold hover:border-[#EFA15F]"
+                >
+                  <Award className="h-4 w-4 text-[#EFA15F]" /> Challenges & Time Trials
+                </button>
+                <button
+                  type="button"
                   onClick={() => {
                     physicsRef.current = createInitialPhysicsState([0, 0.25, 10], Math.PI);
+                    prevPhysicsRef.current = clonePhysicsState(physicsRef.current);
                     setModal('none');
                   }}
                   className="flex items-center justify-center gap-2 rounded-xl border border-[#E8DCCE]/20 py-2 text-xs font-semibold text-[#E8DCCE]"
@@ -1161,6 +1512,34 @@ const SanjeevanCity: React.FC<SanjeevanCityProps> = ({ onExit }) => {
                 >
                   Return to Portfolio Website
                 </button>
+              </div>
+            )}
+
+            {modal === 'modes' && (
+              <div className="mt-4 grid gap-2.5">
+                {(
+                  [
+                    ['free_roam', 'Free Roam', 'Explore all 7 districts, underground parking & rooftops freely.'],
+                    ['stunt', 'Stunt Challenge', 'Hit big combos and bank 5,000+ trick points.'],
+                    ['escape', 'Escape Route', 'Race across 7 checkpoints from Downtown to the Pier in 90s.'],
+                    ['spots', 'Skate Spots', 'Discover 6 hidden & iconic skate spots across the city.'],
+                    ['combo', 'Combo Challenge', 'Chain flips, grinds, and manuals into a 4× combo.'],
+                  ] as Array<[GameMode, string, string]>
+                ).map(([id, title, desc]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => startMode(id)}
+                    className={`rounded-xl border p-3 text-left transition ${
+                      gameMode === id
+                        ? 'border-[#EFA15F] bg-[#EFA15F]/15'
+                        : 'border-[#E8DCCE]/20 hover:border-[#EFA15F]'
+                    }`}
+                  >
+                    <div className="font-semibold text-[#F5EFE5]">{title}</div>
+                    <div className="mt-0.5 text-xs text-[#E8DCCE]/70">{desc}</div>
+                  </button>
+                ))}
               </div>
             )}
 
@@ -1193,7 +1572,7 @@ const SanjeevanCity: React.FC<SanjeevanCityProps> = ({ onExit }) => {
               <div className="mt-4 space-y-4">
                 <div>
                   <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-[#E8DCCE]/70">
-                    Skateboard Decks (Unlock with Level)
+                    Skateboard Decks
                   </div>
                   <div className="grid gap-2 sm:grid-cols-2">
                     {BOARD_PRESETS.map((b) => {
@@ -1280,14 +1659,15 @@ const SanjeevanCity: React.FC<SanjeevanCityProps> = ({ onExit }) => {
                       </div>
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-semibold text-[#EFA15F]">+{ch.xpReward} XP</span>
-                        {ch.kind === 'time_trial' && !done && (
+                        {ch.kind === 'time_trial' && !done ? (
                           <button
                             type="button"
                             onClick={() => {
                               teleportToDistrict('coastal');
                               setActiveChallengeId(ch.id);
-                              setTimeTrialState({
+                              setRouteTrial({
                                 active: true,
+                                kind: 'coastal',
                                 checkpointIdx: 0,
                                 timeLeft: ch.timeLimitSec || 45,
                               });
@@ -1296,8 +1676,7 @@ const SanjeevanCity: React.FC<SanjeevanCityProps> = ({ onExit }) => {
                           >
                             Start Run
                           </button>
-                        )}
-                        {ch.kind !== 'time_trial' && (
+                        ) : (
                           <button
                             type="button"
                             onClick={() => {
@@ -1318,26 +1697,48 @@ const SanjeevanCity: React.FC<SanjeevanCityProps> = ({ onExit }) => {
 
             {modal === 'controls' && (
               <div className="mt-4 space-y-4">
-                <div className="flex items-center justify-between rounded-xl border border-[#E8DCCE]/20 p-3">
-                  <div>
-                    <div className="text-sm font-semibold">Graphics Quality</div>
-                    <div className="text-xs text-[#E8DCCE]/70">
-                      Lower quality disables dynamic shadows for higher FPS.
+                <div className="rounded-xl border border-[#E8DCCE]/20 p-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <div className="text-sm font-semibold">Graphics Preset</div>
+                      <div className="text-xs text-[#E8DCCE]/70">
+                        Scales shadows, bloom, particles & pixel ratio.
+                      </div>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => setAdaptiveQuality((a) => !a)}
+                      className={`rounded-full border px-3 py-1 text-[11px] font-semibold ${
+                        adaptiveQuality
+                          ? 'border-[#EFA15F] text-[#EFA15F]'
+                          : 'border-[#E8DCCE]/20 text-[#E8DCCE]/60'
+                      }`}
+                    >
+                      Auto-Scale: {adaptiveQuality ? 'ON' : 'OFF'}
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setHighQuality((q) => !q)}
-                    className="rounded-full bg-[#EFA15F] px-4 py-1.5 text-xs font-bold text-[#191919]"
-                  >
-                    {highQuality ? 'High Quality' : 'Performance Mode'}
-                  </button>
+                  <div className="mt-3 grid grid-cols-4 gap-2">
+                    {(['low', 'medium', 'high', 'ultra'] as GraphicsQuality[]).map((q) => (
+                      <button
+                        key={q}
+                        type="button"
+                        onClick={() => setQuality(q)}
+                        className={`rounded-lg py-1.5 text-xs font-bold uppercase ${
+                          quality === q
+                            ? 'bg-[#EFA15F] text-[#191919]'
+                            : 'border border-[#E8DCCE]/20 text-[#E8DCCE]'
+                        }`}
+                      >
+                        {q}
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
                 <div>
                   <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#E8DCCE]/70">
                     <Gamepad2 className="h-4 w-4 text-[#EFA15F]" />
-                    <span>Click any action to rebind key (Gamepad also supported)</span>
+                    <span>Click action to rebind key (Gamepad also supported)</span>
                   </div>
                   <div className="grid grid-cols-2 gap-2 text-xs">
                     {(Object.keys(bindings) as Array<keyof KeyBindings>).map((k) => (

@@ -24,10 +24,12 @@ export const DEFAULT_KEY_BINDINGS: KeyBindings = {
   kickflip: 'KeyJ',
   heelflip: 'KeyK',
   shoveIt: 'KeyL',
+  shove360: 'KeyU',
   varial: 'KeyI',
   manual: 'KeyM',
   interact: 'KeyE',
   respawn: 'KeyR',
+  replay: 'KeyV',
 };
 
 export const DISTRICTS: DistrictDef[] = [
@@ -90,6 +92,16 @@ export const DISTRICTS: DistrictDef[] = [
     spawn: [-85, 0.25, 85],
     spawnYaw: Math.PI * 0.75,
     accentColor: '#8FB07C',
+  },
+  {
+    id: 'underground',
+    name: 'Underground Parking',
+    subtitle: 'Subterranean Garage, Concrete Pillars & Ledges',
+    center: [-52, -52],
+    radius: 34,
+    spawn: [-52, -3.5, -42],
+    spawnYaw: Math.PI,
+    accentColor: '#A89F91',
   },
 ];
 
@@ -181,6 +193,15 @@ export const CITY_PLATFORMS: PlatformBox[] = [
   { id: 'res-house-3', district: 'residential', x: -84, y: 0, z: 124, w: 14, h: 6.5, d: 12, material: 'brick', collidableSides: true },
   // Neighborhood Mini-Park pad
   { id: 'res-minipark', district: 'residential', x: -96, y: 0, z: 98, w: 20, h: 0.15, d: 16, material: 'concrete', rideableTop: true },
+
+  // --- UNDERGROUND PARKING (-52, -52, floor y = -3.8) ---
+  { id: 'ug-floor', district: 'underground', x: -52, y: -4.0, z: -52, w: 46, h: 0.2, d: 46, material: 'concrete', rideableTop: true },
+  { id: 'ug-roof', district: 'underground', x: -52, y: 0.2, z: -56, w: 46, h: 0.35, d: 34, material: 'asphalt', rideableTop: true },
+  { id: 'ug-pillar-1', district: 'underground', x: -64, y: -3.8, z: -48, w: 1.8, h: 4.0, d: 1.8, material: 'dark', collidableSides: true },
+  { id: 'ug-pillar-2', district: 'underground', x: -40, y: -3.8, z: -48, w: 1.8, h: 4.0, d: 1.8, material: 'dark', collidableSides: true },
+  { id: 'ug-pillar-3', district: 'underground', x: -64, y: -3.8, z: -64, w: 1.8, h: 4.0, d: 1.8, material: 'dark', collidableSides: true },
+  { id: 'ug-pillar-4', district: 'underground', x: -40, y: -3.8, z: -64, w: 1.8, h: 4.0, d: 1.8, material: 'dark', collidableSides: true },
+  { id: 'ug-ledge-box', district: 'underground', x: -52, y: -3.8, z: -56, w: 4, h: 0.65, d: 14, material: 'champagne', rideableTop: true, collidableSides: true },
 ];
 
 // ============================================================================
@@ -231,6 +252,10 @@ export const CITY_RAMPS: RampSurface[] = [
   // --- RESIDENTIAL ---
   { id: 'res-qp', district: 'residential', shape: 'quarterpipe', x: -104, y: 0.15, z: 92, width: 10, length: 4, height: 2.0, yaw: Math.PI, color: '#EFA15F' },
   { id: 'res-kicker', district: 'residential', shape: 'wedge', x: -92, y: 0.15, z: 102, width: 5, length: 4, height: 1.0, yaw: 0, color: '#E8DCCE' },
+
+  // --- UNDERGROUND PARKING ENTRY / EXIT RAMP ---
+  { id: 'ug-entry-ramp', district: 'underground', shape: 'wedge', x: -52, y: -3.8, z: -30, width: 10, length: 16, height: 3.8, yaw: 0, color: '#4A4644' },
+  { id: 'ug-kicker', district: 'underground', shape: 'wedge', x: -52, y: -3.8, z: -66, width: 8, length: 5, height: 1.2, yaw: Math.PI, color: '#EFA15F' },
 ];
 
 // ============================================================================
@@ -271,6 +296,20 @@ export const CITY_RAILS: RailSpline[] = [
   // Residential rails
   { id: 'rail-res-flat', district: 'residential', name: 'Neighborhood Flatbar', kind: 'rail', points: [[-102, 0.6, 102], [-90, 0.6, 102]], color: '#8FB07C' },
   { id: 'rail-res-curb', district: 'residential', name: 'Driveway Curb', kind: 'ledge', points: [[-116, 0.45, 92], [-116, 0.45, 114]], color: '#E8DCCE' },
+
+  // Underground Parking rails
+  { id: 'rail-ug-ledge', district: 'underground', name: 'Garage Center Ledge', kind: 'ledge', points: [[-50, -3.12, -49], [-50, -3.12, -63]], color: '#EFA15F' },
+  { id: 'rail-ug-rail', district: 'underground', name: 'Subterranean Flatbar', kind: 'rail', points: [[-60, -3.35, -56], [-44, -3.35, -56]], color: '#C6A66B' },
+];
+
+export const ESCAPE_ROUTE_CHECKPOINTS: [number, number, number][] = [
+  [0, 0.6, -14],
+  [-52, -3.5, -50],
+  [-105, 1.5, 0],
+  [-52, 0.5, 105],
+  [0, 2.0, 122],
+  [112, 4.8, -14],
+  [0, 1.0, -140],
 ];
 
 // ============================================================================

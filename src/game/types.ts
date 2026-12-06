@@ -4,7 +4,14 @@ export type DistrictId =
   | 'campus'
   | 'coastal'
   | 'creative'
-  | 'residential';
+  | 'residential'
+  | 'underground';
+
+export type GraphicsQuality = 'low' | 'medium' | 'high' | 'ultra';
+export type TimeOfDay = 'noon' | 'golden' | 'sunset' | 'night';
+export type WeatherMode = 'clear' | 'overcast' | 'rain';
+export type GameMode = 'free_roam' | 'stunt' | 'escape' | 'spots' | 'combo';
+export type LandingQuality = 'clean' | 'sketchy' | 'bail';
 
 export interface DistrictDef {
   id: DistrictId;
@@ -21,7 +28,7 @@ export interface PlatformBox {
   id: string;
   district: DistrictId;
   x: number;
-  y: number; // bottom y
+  y: number;
   z: number;
   w: number;
   h: number;
@@ -39,12 +46,12 @@ export interface RampSurface {
   district: DistrictId;
   shape: RampShape;
   x: number;
-  y: number; // base y
+  y: number;
   z: number;
-  width: number;  // local X span
-  length: number; // local Z span (direction of climb: -Z to +Z)
+  width: number;
+  length: number;
   height: number;
-  yaw: number;    // rotation around Y in radians (0 = climbs toward +Z)
+  yaw: number;
   color?: string;
 }
 
@@ -52,7 +59,7 @@ export interface RailSpline {
   id: string;
   district: DistrictId;
   name: string;
-  points: [number, number, number][]; // world coordinates
+  points: [number, number, number][];
   radius?: number;
   kind?: 'rail' | 'ledge';
   color?: string;
@@ -137,22 +144,26 @@ export interface KeyBindings {
   kickflip: string;
   heelflip: string;
   shoveIt: string;
+  shove360: string;
   varial: string;
   manual: string;
   interact: string;
   respawn: string;
+  replay: string;
 }
 
 export type SkaterActionState =
   | 'idle'
   | 'pushing'
   | 'riding'
+  | 'crouching'
   | 'ollie'
   | 'air_trick'
   | 'grinding'
   | 'manual'
   | 'falling'
-  | 'recovering';
+  | 'recovering'
+  | 'celebrating';
 
 export interface ActiveTrick {
   name: string;
@@ -161,32 +172,37 @@ export interface ActiveTrick {
 }
 
 export interface SkateboardPhysicsState {
-  // Position & velocity
   x: number;
   y: number;
   z: number;
   vx: number;
   vy: number;
   vz: number;
-  speed: number; // signed forward speed
-  yaw: number;   // facing angle in radians
-  pitch: number; // slope pitch
-  roll: number;  // carving lean
+  speed: number;
+  yaw: number;
+  pitch: number;
+  roll: number;
 
-  // Ground & air
   grounded: boolean;
   airTime: number;
   groundY: number;
   groundNormal: [number, number, number];
+  onRamp: boolean;
   lastSafePos: [number, number, number];
   lastSafeYaw: number;
 
-  // Air spin tracking
+  // Crouch preload & impact absorption
+  crouchPreload: number; // 0..1 when holding ollie
+  impactCompression: number; // 0..1 landing squash
+  celebrationTimer: number;
+
+  // Air spin & flick tracking
   airSpinAccum: number;
-  airFlipRoll: number;  // visual deck roll (kickflip/heelflip)
-  airFlipYaw: number;   // visual deck yaw (shove-it)
+  airFlipRoll: number;
+  airFlipYaw: number;
   airFlipTimer: number;
   airFlipDuration: number;
+  flickSide: -1 | 0 | 1;
 
   // Grind state
   grinding: boolean;
@@ -194,13 +210,13 @@ export interface SkateboardPhysicsState {
   grindSegIndex: number;
   grindT: number;
   grindDir: 1 | -1;
-  grindBalance: number; // -1 to 1
-  grindAngleOffset: number; // 0 = 50-50, ~PI/2 = boardslide
+  grindBalance: number;
+  grindAngleOffset: number;
   grindCooldown: number;
 
   // Manual state
   manualing: boolean;
-  manualBalance: number; // -1 to 1
+  manualBalance: number;
   manualPitch: number;
 
   // Fall & recovery
@@ -213,9 +229,39 @@ export interface SkateboardPhysicsState {
   pushing: boolean;
   revertCooldown: number;
 
-  // Animation state
   actionState: SkaterActionState;
   crouchAmount: number;
+}
+
+export interface PhysicsEvents {
+  popped: boolean;
+  landedImpact: number; // > 0 when landed this tick
+  landingQuality: LandingQuality | null;
+  bailed: boolean;
+  reverted: boolean;
+  flipped: boolean;
+  pushed: boolean;
+}
+
+export interface ReplayFrame {
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  pitch: number;
+  roll: number;
+  speed: number;
+  airFlipRoll: number;
+  airFlipYaw: number;
+  airFlipTimer: number;
+  airFlipDuration: number;
+  manualPitch: number;
+  grindBalance: number;
+  manualBalance: number;
+  impactCompression: number;
+  crouchPreload: number;
+  pushTimer: number;
+  actionState: SkaterActionState;
 }
 
 export interface GameInputState {
@@ -223,15 +269,17 @@ export interface GameInputState {
   brake: boolean;
   left: boolean;
   right: boolean;
-  olliePressed: boolean; // edge-triggered
+  olliePressed: boolean;
   ollieHeld: boolean;
+  ollieReleased: boolean;
   push: boolean;
   kickflipPressed: boolean;
   heelflipPressed: boolean;
   shoveItPressed: boolean;
+  shove360Pressed: boolean;
   varialPressed: boolean;
   manualPressed: boolean;
   manualHeld: boolean;
-  steerAxis: number; // -1..1 for mobile/gamepad
-  throttleAxis: number; // -1..1 for mobile/gamepad
+  steerAxis: number;
+  throttleAxis: number;
 }

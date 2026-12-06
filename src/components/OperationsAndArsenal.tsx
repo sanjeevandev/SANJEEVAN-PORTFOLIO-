@@ -83,18 +83,25 @@ const SkillArsenalCard: React.FC<SkillArsenalCardProps> = ({
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
       className="group cursor-pointer"
-      style={{ perspective: '1000px' }}
+      style={{
+        perspective: '1000px',
+        fontFamily: "'Manrope', sans-serif",
+      }}
     >
-      {/* 3:4 Dual-Visual Crossfade Frame with Gentle 3D Perspective & Lighting Response */}
+      {/* Sculpted Exhibition Stage (No excessive borders or box-within-box) */}
       <div
-        className="relative aspect-[3/4] w-full overflow-hidden rounded-[24px] border mb-5 transition-all duration-500 ease-out group-hover:shadow-[var(--shadow-card-hover)]"
+        className="relative aspect-[3/4] w-full overflow-hidden rounded-[26px] mb-5 transition-all duration-500 ease-out group-hover:-translate-y-1.5"
         style={{
-          borderColor: tilt.active ? 'var(--color-gold)' : 'var(--hairline)',
+          backgroundColor: '#191919',
+          border: `1px solid ${tilt.active ? 'rgba(239, 161, 95, 0.55)' : 'rgba(232, 220, 206, 0.16)'}`,
+          boxShadow: tilt.active
+            ? '0 28px 60px rgba(25, 25, 25, 0.35)'
+            : '0 18px 42px rgba(25, 25, 25, 0.16)',
           transform: `rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
           transformStyle: 'preserve-3d',
         }}
       >
-        {/* Primary Visual with Controlled Depth Scale */}
+        {/* Primary Sculpted Visual */}
         <div
           data-scroll-image
           className="absolute inset-0 transition-all duration-700 ease-out group-hover:opacity-0 group-hover:scale-[1.04]"
@@ -102,41 +109,32 @@ const SkillArsenalCard: React.FC<SkillArsenalCardProps> = ({
           <ArsenalVisual skillId={skill.id} skillName={skill.name} />
         </div>
 
-        {/* Subtle Champagne Gold Lighting Response */}
+        {/* Soft Studio Lighting Response */}
         <div
           className="pointer-events-none absolute inset-0 z-10 transition-opacity duration-500"
           style={{
-            opacity: tilt.active ? 0.45 : 0,
-            background: `radial-gradient(circle at ${tilt.gx}% ${tilt.gy}%, rgba(198,166,107,0.28), transparent 58%)`,
+            opacity: tilt.active ? 0.5 : 0,
+            background: `radial-gradient(circle at ${tilt.gx}% ${tilt.gy}%, rgba(239,161,95,0.22), transparent 58%)`,
           }}
           aria-hidden="true"
         />
 
         {/* Secondary Implementation Context (Fades in on hover) */}
-        <div className="absolute inset-0 opacity-0 transition-opacity duration-700 ease-out group-hover:opacity-100 bg-[#241F21] p-6 flex flex-col justify-center">
-          <div className="flex items-center gap-2 mb-4" style={{ color: 'var(--color-gold)' }}>
+        <div className="absolute inset-0 opacity-0 transition-opacity duration-700 ease-out group-hover:opacity-100 bg-[#191919] p-6 flex flex-col justify-center">
+          <div className="flex items-center gap-2 mb-4 text-[#EFA15F]">
             <Terminal className="h-4 w-4" />
             <span className="type-micro">PRACTICAL CONTEXT</span>
           </div>
-          <p
-            className="text-xs leading-relaxed text-[#F5EBDD]/90 border-l-2 pl-3 mb-4"
-            style={{ borderColor: 'var(--color-gold)' }}
-          >
+          <p className="text-xs leading-relaxed text-[#F5EFE5]/90 border-l-2 border-[#EFA15F] pl-3 mb-4">
             {skill.practicalContext}
           </p>
-          <div className="text-[11px] text-[#D8C3A5]/80">
+          <div className="text-[11px] text-[#E8DCCE]/80">
             Projects: {skill.relevantProjects.join(', ')}
           </div>
         </div>
 
-        {/* Top-Left Category Badge */}
-        <span
-          className="absolute top-4 left-4 z-20 rounded-full px-3 py-1 type-micro"
-          style={{
-            backgroundColor: 'var(--color-gold)',
-            color: '#241F21',
-          }}
-        >
+        {/* Top-Left Minimal Category Pill */}
+        <span className="absolute top-4 left-4 z-20 rounded-full bg-[#E8DCCE]/15 border border-[#E8DCCE]/25 px-3 py-1 text-[9px] font-semibold uppercase tracking-[0.18em] text-[#F5EFE5] backdrop-blur-md">
           {skill.category}
         </span>
 
@@ -145,10 +143,10 @@ const SkillArsenalCard: React.FC<SkillArsenalCardProps> = ({
           type="button"
           onClick={onToggleSave}
           aria-label={isSaved ? 'Remove bookmark' : 'Bookmark technology'}
-          className="absolute top-4 right-4 z-20 flex h-9 w-9 items-center justify-center rounded-full border border-[#D8C3A5]/30 bg-[#241F21]/65 text-[#F5EBDD] backdrop-blur-md transition-transform hover:scale-110 cursor-pointer"
+          className="absolute top-4 right-4 z-20 flex h-9 w-9 items-center justify-center rounded-full border border-[#E8DCCE]/25 bg-[#191919]/70 text-[#F5EFE5] backdrop-blur-md transition-transform hover:scale-110 cursor-pointer"
         >
           {isSaved ? (
-            <Check className="h-4 w-4" style={{ color: 'var(--color-gold)' }} />
+            <Check className="h-4 w-4 text-[#EFA15F]" />
           ) : (
             <Bookmark className="h-4 w-4" />
           )}
@@ -156,21 +154,21 @@ const SkillArsenalCard: React.FC<SkillArsenalCardProps> = ({
 
         {/* Slide-Up Hover CTA Pill */}
         <div className="absolute inset-x-4 bottom-4 z-20 translate-y-4 opacity-0 transition-all duration-500 ease-out group-hover:translate-y-0 group-hover:opacity-100">
-          <div
-            className="w-full rounded-full py-3 text-center text-[10px] font-semibold uppercase tracking-[0.22em] text-[#F5EBDD] backdrop-blur-xl border border-[#D8C3A5]/30"
-            style={{ backgroundColor: 'rgba(36, 31, 33, 0.92)' }}
-          >
+          <div className="w-full rounded-full py-3 text-center text-[10px] font-semibold uppercase tracking-[0.22em] text-[#191919] bg-[#EFA15F]">
             Inspect Usage Context
           </div>
         </div>
       </div>
 
-      {/* Card Metadata */}
+      {/* Exhibition Label Metadata (Instrument Serif + Manrope) */}
       <div className="px-1">
-        <span className="type-micro block mb-1" style={{ color: 'var(--color-gold)' }}>
+        <span className="text-[10px] font-semibold uppercase tracking-[0.2em] block mb-1 text-[#EFA15F]">
           {skill.category}
         </span>
-        <h3 className="font-serif-editorial text-2xl font-medium leading-snug mb-1">
+        <h3
+          className="text-2xl font-normal leading-snug mb-1"
+          style={{ fontFamily: "'Instrument Serif', serif" }}
+        >
           {skill.name}
         </h3>
         <p className="text-xs line-clamp-2" style={{ color: 'var(--text-muted)' }}>
@@ -468,11 +466,15 @@ export const OperationsAndArsenal: React.FC<OperationsAndArsenalProps> = ({
         <div className="mx-auto max-w-7xl">
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-12">
             <div>
-              <p className="type-kicker mb-3" style={{ color: 'var(--color-gold)' }}>
-                CYBER OPERATIONS INTERFACE // {skills.length} MODULES
+              <p className="type-kicker mb-3 text-[#EFA15F]">
+                SCULPTED TECH GALLERY // {skills.length} EXHIBITS
               </p>
-              <h2 data-scroll-mask className="type-editorial font-medium">
-                Technical <span className="italic font-light">Arsenal</span>
+              <h2
+                data-scroll-mask
+                className="type-editorial font-normal"
+                style={{ fontFamily: "'Instrument Serif', serif" }}
+              >
+                Technical <span className="italic">Arsenal</span>
               </h2>
             </div>
 
